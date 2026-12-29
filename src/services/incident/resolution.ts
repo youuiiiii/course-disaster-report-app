@@ -54,6 +54,7 @@ export const reopenIncidentReport = async (
     resolvedBy: null,
     resolvedByActorKey: null,
     resolvedAt: null,
+    clearedBy: [],
     latestActivityAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });

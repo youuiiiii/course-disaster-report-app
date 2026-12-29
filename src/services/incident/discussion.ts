@@ -18,11 +18,18 @@ import {
   normalizeAccuracyVoteType,
   normalizeCommunityUpdateType,
   normalizeNullableString,
+  normalizeStringArray,
 } from "./normalizers";
 import {
   CreateIncidentAccuracyVotePayload,
   CreateIncidentReplyPayload,
 } from "../../types/incident";
+import {
+  CLEARED_BY_LIMIT,
+  getNextClearedBy,
+  shouldAutoResolve,
+  shouldSendToReview,
+} from "../../utils/communityRules";
 
 export const createIncidentReply = async (
   payload: CreateIncidentReplyPayload
@@ -61,16 +68,15 @@ export const createIncidentReply = async (
       updateType,
       moderationStatus: "visible",
       userName: normalizeNullableString(payload.userName) ?? "Anonymous",
-      userEmail: normalizeNullableString(payload.userEmail),
       actorKey: payload.actorKey,
       createdAt: serverTimestamp(),
     });
 
     const reportData = reportSnapshot.data();
-    const currentConditionUpdateCount = reportData.conditionUpdateCount || 0;
 
     const reportUpdate: UpdateData<DocumentData> = {
       replyCount: increment(1),
+      latestReplyId: replyRef.id,
       latestActivityAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
@@ -80,10 +86,16 @@ export const createIncidentReply = async (
       reportUpdate.latestCommunityUpdateAt = serverTimestamp();
       reportUpdate.conditionUpdateCount = increment(1);
 
-      // Auto-Resolution: If there are 3 condition updates (including this one), resolve it.
-      if (currentConditionUpdateCount + 1 >= 3 && reportData.status === "active") {
+      const clearedBy = getNextClearedBy(
+        normalizeStringArray(reportData.clearedBy),
+        payload.actorKey,
+        updateType
+      );
+      reportUpdate.clearedBy = clearedBy;
+
+      if (reportData.status === "active" && shouldAutoResolve(clearedBy)) {
         reportUpdate.status = "resolved";
-        reportUpdate.resolutionNote = "Auto-resolved by community (3+ updates).";
+        reportUpdate.resolutionNote = `Closed after ${CLEARED_BY_LIMIT} people said it is over.`;
         reportUpdate.resolvedBy = "System";
         reportUpdate.resolvedAt = serverTimestamp();
       }
@@ -171,7 +183,6 @@ export const submitIncidentAccuracyVote = async (
     const currentInaccurate = reportData.inaccurateCount || 0;
     const nextAccurate = currentAccurate + accurateDelta;
     const nextInaccurate = currentInaccurate + inaccurateDelta;
-    const totalVotes = nextAccurate + nextInaccurate;
 
     const reportUpdate: UpdateData<DocumentData> = {
       accurateCount: increment(accurateDelta),
@@ -181,8 +192,12 @@ export const submitIncidentAccuracyVote = async (
       updatedAt: serverTimestamp(),
     };
 
-    // Auto-Moderation: If total votes > 5 and > 50% inaccurate, flag it.
-    if (totalVotes >= 5 && nextInaccurate / totalVotes > 0.5 && reportData.moderationStatus === "visible") {
+    // A moderator's decision stands, so a restored report is not flagged again.
+    if (
+      reportData.moderationStatus === "visible" &&
+      !reportData.moderatedAt &&
+      shouldSendToReview(nextAccurate, nextInaccurate)
+    ) {
       reportUpdate.moderationStatus = "under_review";
       reportUpdate.moderationReason = "Auto-flagged by community accuracy votes.";
     }

@@ -6,24 +6,21 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isBootstrapAdmin() {
-      return signedIn()
-        && request.auth.token.email == "admin@gmail.com";
-    }
-
+    // Roles come from custom claims or from user_roles/{uid}. Both can only be
+    // set from the Firebase console, the Admin SDK, or by an existing admin.
     function hasAdminClaim() {
       return signedIn()
         && (
-          request.auth.token.admin == true
-          || request.auth.token.role == "admin"
+          request.auth.token.get("admin", false) == true
+          || request.auth.token.get("role", "") == "admin"
         );
     }
 
     function hasModeratorClaim() {
       return signedIn()
         && (
-          request.auth.token.moderator == true
-          || request.auth.token.role in ["moderator", "admin"]
+          request.auth.token.get("moderator", false) == true
+          || request.auth.token.get("role", "") in ["moderator", "admin"]
         );
     }
 
@@ -38,7 +35,6 @@ service cloud.firestore {
 
     function isAdmin() {
       return hasAdminClaim()
-        || isBootstrapAdmin()
         || (
           hasRoleDoc()
           && roleDoc().data.role == "admin"
@@ -104,10 +100,21 @@ service cloud.firestore {
         && request.resource.data.replyCount == 0
         && request.resource.data.accurateCount == 0
         && request.resource.data.inaccurateCount == 0
-        && request.resource.data.verifiedBy is list
-        && request.resource.data.disputedBy is list
+        && request.resource.data.conditionUpdateCount == 0
+        && request.resource.data.verifiedBy.size() == 0
+        && request.resource.data.disputedBy.size() == 0
+        && request.resource.data.clearedBy.size() == 0
+        && request.resource.data.resolvedBy == null
+        && request.resource.data.moderatedAt == null
+        && request.resource.data.createdAt == request.time
+        // Reports are public to every signed-in user, so they never hold an email.
+        && request.resource.data.get("reporterEmail", null) == null
         && request.resource.data.title is string
+        && request.resource.data.title.size() >= 5
+        && request.resource.data.title.size() <= 200
         && request.resource.data.description is string
+        && request.resource.data.description.size() >= 10
+        && request.resource.data.description.size() <= 5000
         && request.resource.data.latitude is number
         && request.resource.data.longitude is number
         && request.resource.data.imageUri is string
@@ -117,40 +124,188 @@ service cloud.firestore {
         && request.resource.data.imageUris.size() <= 4;
     }
 
-    function validCommunityReportUpdate() {
+    // ---- Community updates ----------------------------------------------
+    //
+    // Counters live on the report so lists stay cheap to load. A client may
+    // only move them together with the reply, vote or verification it writes in
+    // the same transaction, and only by what that document is worth.
+
+    function unchanged(field, fallback) {
+      return request.resource.data.get(field, fallback) == resource.data.get(field, fallback);
+    }
+
+    // A person is in clearedBy while their latest condition update says the
+    // incident is over. Three different people can close a report.
+    function validClearedBy(updateType) {
+      let before = resource.data.get("clearedBy", []);
+      let after = request.resource.data.get("clearedBy", []);
+      let me = [request.auth.uid].toSet();
+      let expected = updateType in ["safe_now", "not_found"]
+        ? before.toSet().union(me)
+        : before.toSet().difference(me);
+
+      return after.toSet() == expected && after.size() == expected.size();
+    }
+
+    function validCommunityStatus() {
+      return (
+          unchanged("status", null)
+          && unchanged("resolutionNote", null)
+          && unchanged("resolvedBy", null)
+          && unchanged("resolvedAt", null)
+        )
+        || (
+          resource.data.status == "active"
+          && request.resource.data.status == "resolved"
+          && request.resource.data.resolvedBy == "System"
+          && request.resource.data.resolvedAt == request.time
+          && request.resource.data.clearedBy.size() >= 3
+        );
+    }
+
+    function validReplyUpdate(reportId) {
+      let replyId = request.resource.data.latestReplyId;
+      let path = /databases/$(database)/documents/reports/$(reportId)/replies/$(replyId);
+      let reply = getAfter(path).data;
+      let isConditionUpdate = reply.parentReplyId == null
+        && reply.updateType != "additional_info";
+
       return signedIn()
         && resource.data.moderationStatus == "visible"
-        && (
-          request.resource.data.moderationStatus == resource.data.moderationStatus
-          || (request.resource.data.moderationStatus == "under_review" && request.resource.data.moderationReason is string)
-        )
-        && (
-          request.resource.data.status == resource.data.status
-          || (request.resource.data.status == "resolved" && request.resource.data.resolvedBy == "System")
-        )
         && changedOnly([
+          "replyCount",
+          "latestReplyId",
+          "latestActivityAt",
+          "updatedAt",
+          "latestCommunityUpdateType",
+          "latestCommunityUpdateAt",
+          "conditionUpdateCount",
+          "clearedBy",
           "status",
           "resolutionNote",
           "resolvedBy",
-          "resolvedAt",
+          "resolvedAt"
+        ])
+        && !exists(path)
+        && reply.actorKey == request.auth.uid
+        && request.resource.data.replyCount == resource.data.replyCount + 1
+        && (
+          isConditionUpdate
+            ? (
+              request.resource.data.conditionUpdateCount
+                == resource.data.get("conditionUpdateCount", 0) + 1
+              && request.resource.data.latestCommunityUpdateType == reply.updateType
+              && validClearedBy(reply.updateType)
+              && validCommunityStatus()
+            )
+            : (
+              unchanged("conditionUpdateCount", 0)
+              && unchanged("latestCommunityUpdateType", null)
+              && unchanged("clearedBy", [])
+              && unchanged("status", null)
+              && unchanged("resolutionNote", null)
+              && unchanged("resolvedBy", null)
+              && unchanged("resolvedAt", null)
+            )
+        );
+    }
+
+    // The crowd can send a report to review, but only with 5 or more votes, a
+    // majority against it, and no earlier decision by a moderator.
+    function validVoteModeration() {
+      let accurate = request.resource.data.accurateCount;
+      let inaccurate = request.resource.data.inaccurateCount;
+
+      return (
+          unchanged("moderationStatus", null)
+          && unchanged("moderationReason", null)
+        )
+        || (
+          request.resource.data.moderationStatus == "under_review"
+          && request.resource.data.moderationReason is string
+          && resource.data.get("moderatedAt", null) == null
+          && accurate + inaccurate >= 5
+          && inaccurate * 2 > accurate + inaccurate
+        );
+    }
+
+    function validVoteUpdate(reportId) {
+      let path = /databases/$(database)/documents/reports/$(reportId)/accuracy_votes/$(request.auth.uid);
+      let before = exists(path) ? get(path).data.voteType : "none";
+      let after = getAfter(path).data.voteType;
+
+      return signedIn()
+        && resource.data.moderationStatus == "visible"
+        && changedOnly([
+          "accurateCount",
+          "inaccurateCount",
+          "latestAccuracyVoteAt",
+          "latestActivityAt",
+          "updatedAt",
           "moderationStatus",
-          "moderationReason",
+          "moderationReason"
+        ])
+        && request.resource.data.accurateCount == resource.data.accurateCount
+          + (after == "accurate" ? 1 : 0)
+          - (before == "accurate" ? 1 : 0)
+        && request.resource.data.inaccurateCount == resource.data.inaccurateCount
+          + (after == "inaccurate" ? 1 : 0)
+          - (before == "inaccurate" ? 1 : 0)
+        && validVoteModeration();
+    }
+
+    function addsOnlyMe(field, shouldAdd) {
+      let before = resource.data.get(field, []);
+      let after = request.resource.data.get(field, []);
+
+      return shouldAdd
+        ? (
+          !(request.auth.uid in before)
+          && after.size() == before.size() + 1
+          && after.toSet() == before.toSet().union([request.auth.uid].toSet())
+        )
+        : after == before;
+    }
+
+    function verificationStatusFor(valid, disputed) {
+      return disputed >= 2 && disputed >= valid
+        ? "disputed"
+        : (valid >= 2 && valid > disputed ? "verified" : "pending");
+    }
+
+    function validVerificationUpdate(reportId) {
+      let verificationId = request.resource.data.latestVerificationId;
+      let path = /databases/$(database)/documents/reports/$(reportId)/verifications/$(verificationId);
+      let verification = getAfter(path).data;
+      let isValid = verification.verificationType == "valid";
+      let isInvalid = verification.verificationType == "invalid";
+
+      return signedIn()
+        && resource.data.moderationStatus == "visible"
+        && changedOnly([
           "verificationStatus",
           "verificationCount",
           "disputeCount",
           "evidenceCount",
-          "replyCount",
-          "accurateCount",
-          "inaccurateCount",
           "verifiedBy",
           "disputedBy",
-          "latestAccuracyVoteAt",
+          "latestVerificationId",
           "latestActivityAt",
-          "latestCommunityUpdateType",
-          "latestCommunityUpdateAt",
-          "conditionUpdateCount",
           "updatedAt"
-        ]);
+        ])
+        && !exists(path)
+        && verification.actorKey == request.auth.uid
+        && request.resource.data.evidenceCount == resource.data.evidenceCount + 1
+        && request.resource.data.verificationCount
+          == resource.data.verificationCount + (isValid ? 1 : 0)
+        && request.resource.data.disputeCount
+          == resource.data.disputeCount + (isInvalid ? 1 : 0)
+        && addsOnlyMe("verifiedBy", isValid)
+        && addsOnlyMe("disputedBy", isInvalid)
+        && request.resource.data.verificationStatus == verificationStatusFor(
+          request.resource.data.verificationCount,
+          request.resource.data.disputeCount
+        );
     }
 
     function validModerationUpdate() {
@@ -194,10 +349,12 @@ service cloud.firestore {
           "resolvedBy",
           "resolvedByActorKey",
           "resolvedAt",
+          "clearedBy",
           "latestActivityAt",
           "updatedAt"
         ])
-        && request.resource.data.status == "active";
+        && request.resource.data.status == "active"
+        && request.resource.data.clearedBy.size() == 0;
     }
 
     match /user_roles/{userId} {
@@ -216,7 +373,9 @@ service cloud.firestore {
 
       allow create: if validReportCreate();
 
-      allow update: if validCommunityReportUpdate()
+      allow update: if validReplyUpdate(reportId)
+        || validVoteUpdate(reportId)
+        || validVerificationUpdate(reportId)
         || validModerationUpdate()
         || validResolveUpdate()
         || validReopenUpdate();
@@ -231,8 +390,10 @@ service cloud.firestore {
           && request.resource.data.actorKey == request.auth.uid
           && request.resource.data.imageUri is string
           && request.resource.data.imageUri.size() > 0
+          && request.resource.data.get("userEmail", null) == null
           && request.resource.data.note is string
           && request.resource.data.note.size() >= 8
+          && request.resource.data.note.size() <= 2000
           && request.resource.data.verificationType in [
             "valid",
             "invalid",
@@ -262,8 +423,18 @@ service cloud.firestore {
           && canReadReport(reportId)
           && request.resource.data.actorKey == request.auth.uid
           && request.resource.data.moderationStatus == "visible"
+          && request.resource.data.get("userEmail", null) == null
+          && request.resource.data.updateType in [
+            "still_happening",
+            "getting_worse",
+            "improving",
+            "safe_now",
+            "not_found",
+            "additional_info"
+          ]
           && request.resource.data.message is string
-          && request.resource.data.message.size() >= 3;
+          && request.resource.data.message.size() >= 3
+          && request.resource.data.message.size() <= 2000;
 
         allow update, delete: if isModerator();
       }

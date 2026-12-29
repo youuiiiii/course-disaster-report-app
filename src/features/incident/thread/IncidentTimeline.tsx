@@ -87,7 +87,7 @@ function buildTimelineItems(
     date: incident.createdAt,
     title: t("incident.timeline.reportCreated"),
     message: incident.title || t("incident.timeline.reportMessage"),
-    author: incident.reportedBy ?? incident.reporterEmail,
+    author: incident.reportedBy,
     color: colors.info,
     badgeLabel: t("incident.timeline.reportBadge"),
   };
@@ -98,7 +98,7 @@ function buildTimelineItems(
     date: item.createdAt,
     title: getVerificationLabel(item.verificationType, t),
     message: item.note || getConditionLabel(item.conditionStatus, t),
-    author: item.userName ?? item.userEmail,
+    author: item.userName,
     imageUri: item.imageUri,
     color: getVerificationColor(item.verificationType),
     badgeLabel: getConditionLabel(item.conditionStatus, t),
@@ -115,7 +115,7 @@ function buildTimelineItems(
         date: item.createdAt,
         title: t(updateMeta.label as any),
         message: item.message,
-        author: item.userName ?? item.userEmail,
+        author: item.userName,
         imageUri: item.imageUri,
         color: updateMeta.color,
         badgeLabel: item.imageUri

@@ -43,7 +43,7 @@ export default function IncidentReplyComposer({
 }: IncidentReplyComposerProps) {
   const { t } = useI18n();
   const targetName =
-    replyingTo?.userName || replyingTo?.userEmail || t("incident.replyComposer.defaultTarget");
+    replyingTo?.userName || t("incident.replyComposer.defaultTarget");
 
   return (
     <View style={styles.wrapper}>

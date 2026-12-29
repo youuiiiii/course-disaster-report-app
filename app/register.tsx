@@ -30,11 +30,10 @@ export default function RegisterScreen() {
   // Navigation Steps:
   // 0: Onboarding intro slides
   // 1: Welcome/Landing Screen
-  // 2: Form Data Diri (Name, Email, Birth Date, Phone Number)
-  // 3: OTP Verification
-  // 4: Create Password (with Strength Meter)
-  // 5: Success Registration Page
-  const [step, setStep] = useState<0 | 1 | 2 | 3 | 4 | 5>(0);
+  // 2: Name and email
+  // 3: Create password (with strength meter)
+  // 4: Success page. Firebase sends a link to confirm the email address.
+  const [step, setStep] = useState<0 | 1 | 2 | 3 | 4>(0);
   const [activeSlide, setActiveSlide] = useState(0);
 
   const onboardingSlides = useMemo(() => [
@@ -58,48 +57,23 @@ export default function RegisterScreen() {
   // Form States
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [birthDate, setBirthDate] = useState("");
-  const [phoneNumber, setPhoneNumber] = useState("");
   const [password, setPassword] = useState("");
 
   // Input Focus States
   const [nameFocused, setNameFocused] = useState(false);
   const [emailFocused, setEmailFocused] = useState(false);
-  const [birthDateFocused, setBirthDateFocused] = useState(false);
-  const [phoneNumberFocused, setPhoneNumberFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
 
   // Password Visibility Toggle
   const [showPassword, setShowPassword] = useState(false);
 
-  // OTP Verification States
-  const [otpCode, setOtpCode] = useState("");
-  const [generatedOtp, setGeneratedOtp] = useState("");
-  
   // Submit state
   const [submitting, setSubmitting] = useState(false);
-
-  // Generate OTP simulation when entering Step 3
-  const triggerOtpGeneration = (targetEmail: string) => {
-    const code = Math.floor(1000 + Math.random() * 9000).toString();
-    setGeneratedOtp(code);
-    setOtpCode("");
-    console.log(`[SIGAP OTP SIMULATION] Code sent to ${targetEmail}: ${code}`);
-    
-    // Show Alert with simulation OTP
-    Alert.alert(
-      "OTP Sent (Simulation)",
-      `A 4-digit verification code has been simulated for:\n${targetEmail}\n\nCode: ${code}`,
-      [{ text: "OK" }]
-    );
-  };
 
   // Validasi Step 2 (Data Diri)
   const handleValidateStep2 = () => {
     const cleanName = name.trim();
     const cleanEmail = email.trim().toLowerCase();
-    const cleanBirth = birthDate.trim();
-    const cleanPhone = phoneNumber.trim();
 
     if (!cleanName) {
       Alert.alert("Name Required", "Enter your full name.");
@@ -118,30 +92,10 @@ export default function RegisterScreen() {
       Alert.alert("Invalid Email", "Please enter a valid email address.");
       return;
     }
-    if (!cleanBirth) {
-      Alert.alert("Birth Date Required", "Enter your birth date.");
-      return;
-    }
-    if (!cleanPhone) {
-      Alert.alert("Phone Number Required", "Enter your phone number.");
-      return;
-    }
-
-    // Go to OTP verification step
     setStep(3);
-    triggerOtpGeneration(cleanEmail);
   };
 
-  // Validasi Step 3 (OTP verification)
-  const handleVerifyOtp = () => {
-    if (otpCode === generatedOtp) {
-      setStep(4);
-    } else {
-      Alert.alert("Verification Failed", "The 4-digit code is incorrect. Please check your simulated OTP.");
-    }
-  };
-
-  // Password Strength Calculation (Step 4)
+  // Password strength (step 3)
   const passwordCriteria = useMemo(() => {
     const hasMinLength = password.length >= 8;
     const hasNumber = /\d/.test(password);
@@ -167,12 +121,12 @@ export default function RegisterScreen() {
     };
   }, [passwordCriteria]);
 
-  // Redirect if logged in (only if not currently on step 5)
-  if (!loading && user && step !== 5) {
+  // Redirect if logged in (only if not on the success page)
+  if (!loading && user && step !== 4) {
     return <Redirect href={HOME_ROUTE} />;
   }
 
-  // Submit Final Registration (Step 4 -> 5)
+  // Submit registration (step 3 -> 4)
   const handleFinalSubmit = async () => {
     if (passwordStrength.score < 2) {
       Alert.alert("Password Weak", "Please create a stronger password (at least Medium strength) to protect your account.");
@@ -187,8 +141,7 @@ export default function RegisterScreen() {
       // Sign up inside Firebase Auth
       await register(cleanName, cleanEmail, password);
       
-      // Move to step 5 (success page)
-      setStep(5);
+      setStep(4);
     } catch (error) {
       Alert.alert(
         "Registration Failed",
@@ -199,7 +152,7 @@ export default function RegisterScreen() {
     }
   };
 
-  // Navigasi masuk ke Home setelah Step 5 sukses
+  // Navigasi masuk ke Home setelah pendaftaran sukses
   const handleExploreApp = () => {
     router.replace(HOME_ROUTE);
   };
@@ -375,45 +328,6 @@ export default function RegisterScreen() {
                       </View>
                     </View>
 
-                    <View style={styles.inputGroup}>
-                      <Text style={styles.label}>{t("report.severity.title")}</Text>
-                      <View style={[
-                        styles.inputWrapper,
-                        birthDateFocused && styles.inputFocused,
-                      ]}>
-                        <Ionicons name="calendar-outline" size={20} color={colors.textSoft} style={styles.inputIcon} />
-                        <TextInput
-                          value={birthDate}
-                          onChangeText={setBirthDate}
-                          placeholder="Example: 19/02/2000"
-                          placeholderTextColor={colors.textSoft}
-                          style={styles.textInput}
-                          onFocus={() => setBirthDateFocused(true)}
-                          onBlur={() => setBirthDateFocused(false)}
-                        />
-                      </View>
-                    </View>
-
-                    <View style={styles.inputGroup}>
-                      <Text style={styles.label}>Phone Number</Text>
-                      <View style={[
-                        styles.inputWrapper,
-                        phoneNumberFocused && styles.inputFocused,
-                      ]}>
-                        <Ionicons name="call-outline" size={20} color={colors.textSoft} style={styles.inputIcon} />
-                        <TextInput
-                          value={phoneNumber}
-                          onChangeText={setPhoneNumber}
-                          placeholder="Example: +62 812-XXXX-XXXX"
-                          placeholderTextColor={colors.textSoft}
-                          keyboardType="phone-pad"
-                          style={styles.textInput}
-                          onFocus={() => setPhoneNumberFocused(true)}
-                          onBlur={() => setPhoneNumberFocused(false)}
-                        />
-                      </View>
-                    </View>
-
                     <Pressable
                       onPress={handleValidateStep2}
                       style={({ pressed }) => [
@@ -427,57 +341,12 @@ export default function RegisterScreen() {
                 </View>
               )}
 
-              {/* Step 3: Verification OTP */}
+              {/* Step 3: Password */}
               {step === 3 && (
                 <View>
-                  <Text style={styles.title}>Verify your email</Text>
+                  <Text style={styles.title}>{t("auth.createPassword")}</Text>
                   <Text style={styles.subtitle}>
-                    We sent a 4-digit code to your email. Enter it below to continue.
-                  </Text>
-
-                  <View style={styles.form}>
-                    <View style={styles.otpInputWrapper}>
-                      <TextInput
-                        value={otpCode}
-                        onChangeText={setOtpCode}
-                        placeholder="Code"
-                        maxLength={4}
-                        keyboardType="number-pad"
-                        style={[styles.input, styles.otpInput]}
-                        placeholderTextColor={colors.textSoft}
-                      />
-                    </View>
-
-                    <Pressable
-                      onPress={handleVerifyOtp}
-                      style={({ pressed }) => [
-                        styles.primaryButton,
-                        pressed && styles.buttonPressed,
-                        otpCode.length < 4 && styles.buttonDisabled,
-                      ]}
-                      disabled={otpCode.length < 4}
-                    >
-                      <Text style={styles.primaryButtonText}>Verify email</Text>
-                    </Pressable>
-
-                    <Pressable
-                      onPress={() => setStep(2)}
-                      style={styles.wrongEmailBtn}
-                    >
-                      <Text style={styles.wrongEmailText}>
-                        Wrong email? Send to different email
-                      </Text>
-                    </Pressable>
-                  </View>
-                </View>
-              )}
-
-              {/* Step 4: Password Strength Meter & Finish */}
-              {step === 4 && (
-                <View>
-                  <Text style={styles.title}>Bikin Password</Text>
-                  <Text style={styles.subtitle}>
-                    Set a secure password for accessing your account.
+                    {t("auth.createPasswordDesc")}
                   </Text>
 
                   <View style={styles.form}>
@@ -598,8 +467,8 @@ export default function RegisterScreen() {
           </View>
         )}
 
-        {/* Step 5: Success Registration Page */}
-        {step === 5 && (
+        {/* Step 4: Success page */}
+        {step === 4 && (
           <View style={styles.successContainer}>
             <View style={styles.successIconWrapper}>
               <View style={styles.successIconOuter}>
@@ -610,7 +479,7 @@ export default function RegisterScreen() {
             <Text style={styles.successTitle}>{t("auth.successTitle")}</Text>
             
             <Text style={styles.successSubtitle}>
-              {t("auth.successDesc")}
+              {t("auth.successDesc", { email: email.trim().toLowerCase() })}
             </Text>
 
             <Pressable
@@ -621,7 +490,7 @@ export default function RegisterScreen() {
                 { width: "100%", paddingHorizontal: 40 }
               ]}
             >
-              <Text style={styles.primaryButtonText}>{t("auth.signIn")}</Text>
+              <Text style={styles.primaryButtonText}>{t("onboarding.continue")}</Text>
             </Pressable>
 
             <Text style={styles.legalText}>
@@ -835,30 +704,6 @@ const styles = StyleSheet.create({
   },
   buttonDisabled: {
     opacity: 0.5,
-  },
-  otpInputWrapper: {
-    alignItems: "center",
-    marginVertical: 16,
-  },
-  otpInput: {
-    width: 150,
-    textAlign: "center",
-    fontSize: 24,
-    fontWeight: "700",
-    letterSpacing: 8,
-    paddingHorizontal: 0,
-    borderWidth: 2,
-    borderColor: "rgba(196, 200, 188, 0.3)",
-  },
-  wrongEmailBtn: {
-    alignItems: "center",
-    marginTop: 12,
-  },
-  wrongEmailText: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.textMuted,
-    textDecorationLine: "underline",
   },
   eyeButton: {
     padding: 8,

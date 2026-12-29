@@ -97,6 +97,26 @@ export const hideIncidentReport = async ({
   });
 };
 
+export const restoreIncidentReport = async ({
+  reportId,
+  moderatedBy,
+}: {
+  reportId: string;
+  moderatedBy: string;
+}) => {
+  if (!reportId.trim()) {
+    throw new Error("Invalid report ID.");
+  }
+
+  await updateDoc(doc(db, REPORTS_COLLECTION, reportId), {
+    moderationStatus: "visible",
+    moderationReason: null,
+    moderatedBy,
+    moderatedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+};
+
 export const dismissIncidentContentReport = async ({
   contentReportId,
   reviewedBy,

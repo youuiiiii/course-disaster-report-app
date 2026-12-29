@@ -21,16 +21,6 @@ export type ProfileStats = {
   badges: number;
 };
 
-const normalizeText = (value?: string | null): string | null => {
-  if (!value) {
-    return null;
-  }
-
-  const normalized = value.trim().toLowerCase();
-
-  return normalized.length > 0 ? normalized : null;
-};
-
 const getInitials = (value: string): string => {
   return value
     .split(" ")
@@ -90,30 +80,12 @@ export const useProfileScreen = () => {
   }, [displayName]);
 
   const userReports = useMemo(() => {
-    const uidKey = normalizeText(user?.uid);
-    const emailKey = normalizeText(user?.email);
-    const nameKey = normalizeText(user?.displayName);
+    if (!user?.uid) {
+      return [];
+    }
 
-    return reports.filter((report) => {
-      const reporterUid = normalizeText(report.reporterUid);
-      const reporterEmail = normalizeText(report.reporterEmail);
-      const reportedBy = normalizeText(report.reportedBy);
-
-      if (uidKey && reporterUid === uidKey) {
-        return true;
-      }
-
-      if (emailKey) {
-        return reporterEmail === emailKey || reportedBy === emailKey;
-      }
-
-      if (nameKey) {
-        return reportedBy === nameKey;
-      }
-
-      return false;
-    });
-  }, [reports, user?.uid, user?.email, user?.displayName]);
+    return reports.filter((report) => report.reporterUid === user.uid);
+  }, [reports, user?.uid]);
 
   const stats = useMemo<ProfileStats>(() => {
     const totalReports = userReports.length;

@@ -117,7 +117,7 @@ export default function AnalyticsScreen() {
             </IconBadge>
 
             <View style={styles.activityContent}>
-              <Text style={styles.activityLabel}>Aktivitas Komunitas</Text>
+              <Text style={styles.activityLabel}>Community activity</Text>
 
               <Text style={styles.activityTitle}>
                 {totalEvidence} evidence - {totalReplies} discussions

@@ -108,7 +108,6 @@ export const useIncidentsScreen = () => {
         incident.latestCommunityUpdateType,
         meta.label,
         incident.reportedBy,
-        incident.reporterEmail,
       ]
         .filter(Boolean)
         .join(" ")

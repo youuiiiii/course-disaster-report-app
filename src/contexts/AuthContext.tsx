@@ -3,6 +3,7 @@ import {
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
   onAuthStateChanged,
+  sendEmailVerification,
   signInWithCredential,
   signInWithEmailAndPassword,
   signOut,
@@ -192,6 +193,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
       displayName: name.trim(),
     });
 
+    // The account works right away, so a failed email must not block sign-up.
+    sendEmailVerification(credential.user).catch((error) => {
+      console.warn("Could not send the confirmation email:", error);
+    });
+
     setUser(credential.user);
     setProfileRevision((current) => current + 1);
   };
@@ -200,7 +206,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     payload
   ) => {
     if (!auth.currentUser) {
-      throw new Error("User belum login.");
+      throw new Error("You are not logged in.");
     }
 
     await updateProfile(auth.currentUser, payload);

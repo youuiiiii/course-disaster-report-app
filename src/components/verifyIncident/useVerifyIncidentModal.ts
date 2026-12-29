@@ -203,13 +203,7 @@ export function useVerifyIncidentModal({
       (item): item is string => Boolean(item)
     );
 
-    const isOwnIncident = actorAliases.some((item) => {
-      return (
-        incident.reporterUid === item ||
-        incident.reporterEmail === item ||
-        incident.reportedBy === item
-      );
-    });
+    const isOwnIncident = Boolean(user) && incident.reporterUid === user?.uid;
 
     const hasVerified = actorAliases.some((item) => {
       return (
@@ -311,8 +305,7 @@ export function useVerifyIncidentModal({
         imageUri: uploadedImageUrl,
         latitude: verificationLocation.latitude,
         longitude: verificationLocation.longitude,
-        userName: user?.displayName ?? user?.email ?? "Anonymous",
-        userEmail: user?.email ?? null,
+        userName: user?.displayName ?? "Anonymous",
         actorKey,
       });
 

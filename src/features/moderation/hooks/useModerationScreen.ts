@@ -6,6 +6,8 @@ import {
   dismissIncidentContentReport,
   hideIncidentReport,
   markIncidentContentReportReviewed,
+  restoreIncidentReport,
+  subscribeToFlaggedIncidents,
   subscribeToIncidents,
   subscribeToOpenContentReports,
 } from "../../../services/incidentService";
@@ -23,6 +25,7 @@ export function useModerationScreen() {
     IncidentContentReport[]
   >([]);
   const [incidents, setIncidents] = useState<IncidentReport[]>([]);
+  const [flaggedReports, setFlaggedReports] = useState<IncidentReport[]>([]);
   const [loadingReports, setLoadingReports] = useState(true);
   const [loadingIncidents, setLoadingIncidents] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -61,18 +64,28 @@ export function useModerationScreen() {
       }
     );
 
+    const unsubscribeFlagged = subscribeToFlaggedIncidents(
+      setFlaggedReports,
+      (error) => {
+        setErrorMessage(error.message || "Could not load flagged reports.");
+      }
+    );
+
     return () => {
+      unsubscribeFlagged();
       unsubscribeContentReports();
       unsubscribeIncidents();
     };
   }, [user, isModerator]);
 
   const incidentById = useMemo(() => {
-    return incidents.reduce<Record<string, IncidentReport>>((acc, item) => {
+    return [...incidents, ...flaggedReports].reduce<
+      Record<string, IncidentReport>
+    >((acc, item) => {
       acc[item.id] = item;
       return acc;
     }, {});
-  }, [incidents]);
+  }, [incidents, flaggedReports]);
 
   const sortedContentReports = useMemo(() => {
     return [...contentReports].sort((first, second) => {
@@ -100,7 +113,7 @@ export function useModerationScreen() {
   const checkingAccess = authLoading || roleLoading;
   const loading = checkingAccess || loadingReports || loadingIncidents;
 
-  const reviewer = user?.email ?? user?.uid ?? "moderator";
+  const reviewer = user?.displayName ?? user?.uid ?? "moderator";
 
   const handleDismiss = (ticket: IncidentContentReport) => {
     Alert.alert(
@@ -202,6 +215,37 @@ export function useModerationScreen() {
     );
   };
 
+  const settleFlaggedReport = async (
+    incident: IncidentReport,
+    decision: "restore" | "hide"
+  ) => {
+    try {
+      setSelectedTicketId(incident.id);
+
+      if (decision === "restore") {
+        await restoreIncidentReport({
+          reportId: incident.id,
+          moderatedBy: reviewer,
+        });
+      } else {
+        await hideIncidentReport({
+          reportId: incident.id,
+          reason: incident.moderationReason ?? "Voted down by the community.",
+          moderatedBy: reviewer,
+        });
+      }
+    } catch (error) {
+      Alert.alert(
+        "Could Not Save",
+        error instanceof Error
+          ? error.message
+          : "Something went wrong while saving the decision."
+      );
+    } finally {
+      setSelectedTicketId(null);
+    }
+  };
+
   return {
     user,
     isModerator,
@@ -209,6 +253,8 @@ export function useModerationScreen() {
     loading,
     errorMessage,
     contentReports: sortedContentReports,
+    flaggedReports,
+    settleFlaggedReport,
     incidentById,
     selectedTicketId,
     moderationReason,

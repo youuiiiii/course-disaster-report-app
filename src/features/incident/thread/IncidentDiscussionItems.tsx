@@ -80,7 +80,7 @@ function ReplyContent({
   onPreviewImage: (imageUri: string) => void;
 }) {
   const { t, language } = useI18n();
-  const author = reply.userName || reply.userEmail || t("incident.discussion.anonymous");
+  const author = reply.userName || t("incident.discussion.anonymous");
   const updateMeta = getCommunityUpdateMeta(reply.updateType);
 
   return (

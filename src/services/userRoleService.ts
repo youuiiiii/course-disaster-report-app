@@ -1,12 +1,11 @@
 import type { User } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 
-import { demoModeratorEmails } from "../config/env";
 import { db } from "./firebase";
 
 export type UserRole = "reporter" | "moderator" | "admin";
 
-export type UserRoleSource = "custom_claim" | "firestore" | "env" | "default";
+export type UserRoleSource = "custom_claim" | "firestore" | "default";
 
 export type UserAccess = {
   role: UserRole;
@@ -28,24 +27,6 @@ const normalizeRole = (value: unknown): UserRole | null => {
 
 const isModeratorRole = (role: UserRole) => {
   return MODERATOR_ROLES.includes(role);
-};
-
-const getEnvAccess = (user: User): UserAccess | null => {
-  const email = user.email?.trim().toLowerCase();
-
-  if (!email) {
-    return null;
-  }
-
-  if (!demoModeratorEmails.includes(email)) {
-    return null;
-  }
-
-  return {
-    role: email === "admin@gmail.com" ? "admin" : "moderator",
-    isModerator: true,
-    source: "env",
-  };
 };
 
 const getFirestoreAccess = async (user: User): Promise<UserAccess | null> => {
@@ -102,12 +83,6 @@ export const getUserAccess = async (user: User): Promise<UserAccess> => {
       isModerator: true,
       source: "custom_claim",
     };
-  }
-
-  const envAccess = getEnvAccess(user);
-
-  if (envAccess) {
-    return envAccess;
   }
 
   const firestoreAccess = await getFirestoreAccess(user);

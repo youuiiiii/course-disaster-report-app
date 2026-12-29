@@ -126,7 +126,6 @@ export const mapIncidentDocument = (
     address: normalizeNullableString(data.address),
     reportedBy: normalizeNullableString(data.reportedBy),
     reporterUid: normalizeNullableString(data.reporterUid),
-    reporterEmail: normalizeNullableString(data.reporterEmail),
     locationAccuracyMeters: normalizeNullableNumber(
       data.locationAccuracyMeters
     ),
@@ -153,6 +152,7 @@ export const mapIncidentDocument = (
     latestCommunityUpdateAt: toDate(data.latestCommunityUpdateAt),
     latestAccuracyVoteAt: toDate(data.latestAccuracyVoteAt),
     conditionUpdateCount: normalizeCount(data.conditionUpdateCount),
+    clearedBy: normalizeStringArray(data.clearedBy),
 
     resolvedImageUri: normalizeNullableString(data.resolvedImageUri),
     resolutionNote: normalizeNullableString(data.resolutionNote),
@@ -184,7 +184,6 @@ export const mapVerificationDocument = (
     latitude: normalizeLatitude(data.latitude) ?? 0,
     longitude: normalizeLongitude(data.longitude) ?? 0,
     userName: normalizeNullableString(data.userName),
-    userEmail: normalizeNullableString(data.userEmail),
     actorKey: normalizeNullableString(data.actorKey) ?? "",
     createdAt: toDate(data.createdAt),
   };
@@ -206,7 +205,6 @@ export const mapReplyDocument = (
     updateType: normalizeCommunityUpdateType(data.updateType),
     moderationStatus: normalizeModerationStatus(data.moderationStatus),
     userName: normalizeNullableString(data.userName),
-    userEmail: normalizeNullableString(data.userEmail),
     actorKey: normalizeNullableString(data.actorKey) ?? "",
     createdAt: toDate(data.createdAt),
   };

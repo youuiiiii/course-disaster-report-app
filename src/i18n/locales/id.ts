@@ -13,6 +13,12 @@ export const id: TranslationResources = {
   "tabs.incidents": "Laporan",
   "tabs.profile": "Profil",
 
+  "report.details.note": "Catatan (opsional)",
+  "report.details.placeholder": "Misalnya: ada pohon tumbang yang menutupi jalan utama...",
+  "report.details.tipsTitle": "Yang perlu ditulis",
+  "report.details.tip1": "• Detail membantu orang yang datang menolong.",
+  "report.details.tip2": "• Sebutkan korban dan jalan yang tertutup, kalau ada.",
+  "report.details.tip3": "• Lewati bagian ini kalau situasinya mendesak.",
   "report.header.badge": "Laporan Komunitas",
   "report.header.title": "Laporkan Insiden",
   "report.header.subtitle":
@@ -291,7 +297,6 @@ export const id: TranslationResources = {
   "auth.emailPlaceholder": "Masukkan email Anda",
   "auth.password": "Kata Sandi",
   "auth.passwordPlaceholder": "Masukkan kata sandi Anda",
-  "auth.rememberMe": "Ingat saya",
   "auth.forgotPassword": "Lupa Kata Sandi?",
   "auth.continueWithGoogle": "Lanjutkan dengan Google",
   "auth.continueWithApple": "Lanjutkan dengan Apple",
@@ -319,7 +324,9 @@ export const id: TranslationResources = {
   "auth.welcomeDesc": "Membantu Anda memantau situasi dan tetap waspada di mana saja.",
   "auth.createAccount": "Buat akun",
   "auth.successTitle": "Akun Anda berhasil dibuat!",
-  "auth.successDesc": "Tinggal satu langkah lagi untuk menjelajahi situasi keselamatan. Masuk untuk mulai menggunakan SIGAP.",
+  "auth.successDesc": "Kami mengirim tautan ke {email}. Buka tautan itu untuk mengonfirmasi email Anda.",
+  "auth.createPassword": "Buat kata sandi",
+  "auth.createPasswordDesc": "Kata sandi ini dipakai untuk masuk.",
   "auth.legalText": "Dengan menggunakan SIGAP, Anda menyetujui Ketentuan dan Kebijakan Privasi kami.",
 
   // Home Screen
