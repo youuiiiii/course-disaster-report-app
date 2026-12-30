@@ -3,17 +3,19 @@ import { useEffect, useState } from "react";
 import {
   Image,
   LayoutChangeEvent,
-  Modal,
   Pressable,
   Text,
   View,
 } from "react-native";
 
-import StatusBadge from "../../../components/ui/StatusBadge";
+import StatusBadge, {
+  type StatusBadgeVariant,
+} from "../../../components/ui/StatusBadge";
 import { colors } from "../../../theme/colors";
 import { radius } from "../../../theme/layout";
 import type { IncidentReply } from "../../../types/incident";
-import { formatIncidentDate, getCommunityUpdateMeta } from "./threadLabels";
+import { formatDateTime } from "../../../utils/time";
+import { getCommunityUpdateMeta } from "./threadLabels";
 import { incidentDiscussionStyles as styles } from "./incidentDiscussionStyles";
 import { useI18n } from "../../../i18n";
 
@@ -80,7 +82,7 @@ function ReplyContent({
   onPreviewImage: (imageUri: string) => void;
 }) {
   const { t, language } = useI18n();
-  const author = reply.userName || t("incident.discussion.anonymous");
+  const author = reply.userName || t("common.anonymous");
   const updateMeta = getCommunityUpdateMeta(reply.updateType);
 
   return (
@@ -93,13 +95,13 @@ function ReplyContent({
         <Text style={styles.replyDot}>-</Text>
 
         <Text style={styles.replyTime} numberOfLines={1}>
-          {formatIncidentDate(reply.createdAt, t, language as any)}
+          {formatDateTime(reply.createdAt, t, language)}
         </Text>
       </View>
 
-      {!compact ? (
+      {!compact && reply.updateType !== "additional_info" ? (
         <StatusBadge
-          label={t(updateMeta.label as any)}
+          label={t(updateMeta.label)}
           variant={getUpdateBadgeVariant(reply.updateType)}
           size="sm"
           style={styles.updateBadge}
@@ -126,6 +128,8 @@ function ReplyContent({
 
       <Pressable
         onPress={() => onReplyTo(reply)}
+        accessibilityRole="button"
+        hitSlop={8}
         style={({ pressed }) => [styles.replyAction, pressed && styles.pressed]}
       >
         <Ionicons
@@ -142,9 +146,9 @@ function ReplyContent({
 
 function getUpdateBadgeVariant(
   updateType: IncidentReply["updateType"]
-): "active" | "danger" | "success" | "warning" | "info" | "neutral" {
+): StatusBadgeVariant {
   if (updateType === "still_happening") {
-    return "active";
+    return "danger";
   }
 
   if (updateType === "getting_worse") {
@@ -221,6 +225,8 @@ function NaturalReplyImage({
   return (
     <Pressable
       onPress={onPress}
+      accessibilityRole="imagebutton"
+      accessibilityLabel={t("photo.open")}
       onLayout={handleLayout}
       style={({ pressed }) => [
         styles.replyImageFrame,
@@ -241,48 +247,6 @@ function NaturalReplyImage({
         <Text style={styles.imageHintText}>{t("common.view")}</Text>
       </View>
     </Pressable>
-  );
-}
-
-export function ImagePreviewModal({
-  imageUri,
-  onClose,
-}: {
-  imageUri: string | null;
-  onClose: () => void;
-}) {
-  return (
-    <Modal
-      visible={Boolean(imageUri)}
-      transparent
-      animationType="fade"
-      statusBarTranslucent
-      onRequestClose={onClose}
-    >
-      <View style={styles.previewBackdrop}>
-        <Pressable style={styles.previewCloseArea} onPress={onClose} />
-
-        <View style={styles.previewHeader}>
-          <Pressable
-            onPress={onClose}
-            style={({ pressed }) => [
-              styles.previewCloseButton,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Ionicons name="close" size={24} color={colors.textInverse} />
-          </Pressable>
-        </View>
-
-        {imageUri ? (
-          <Image
-            source={{ uri: imageUri }}
-            style={styles.previewImage}
-            resizeMode="contain"
-          />
-        ) : null}
-      </View>
-    </Modal>
   );
 }
 

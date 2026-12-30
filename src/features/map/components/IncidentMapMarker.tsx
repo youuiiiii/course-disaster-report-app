@@ -4,9 +4,11 @@ import { StyleSheet, View } from "react-native";
 import { Marker } from "react-native-maps";
 
 import { getIncidentMeta } from "../../../constants/incident";
+import { getIncidentLabel, useI18n } from "../../../i18n";
 import { colors } from "../../../theme/colors";
 import { radius } from "../../../theme/layout";
 import type { IncidentReport } from "../../../types/incident";
+import { getIncidentState, getMarkerColor } from "../../../utils/incidentStatus";
 
 type IncidentMapMarkerProps = {
   incident: IncidentReport;
@@ -14,9 +16,11 @@ type IncidentMapMarkerProps = {
 };
 
 function IncidentMapMarker({ incident, onPress }: IncidentMapMarkerProps) {
+  const { t } = useI18n();
   const meta = getIncidentMeta(incident);
 
   const markerColor = getMarkerColor(incident);
+  const state = getIncidentState(incident);
 
   return (
     <Marker
@@ -28,10 +32,15 @@ function IncidentMapMarker({ incident, onPress }: IncidentMapMarkerProps) {
       anchor={{ x: 0.5, y: 1 }}
       centerOffset={{ x: 0, y: -18 }}
       title={incident.title}
-      description={getUrgencyLabel(incident)}
+      description={getIncidentLabel(t, incident)}
       onPress={() => onPress(incident)}
     >
-      <View style={styles.markerWrap}>
+      <View
+        style={[
+          styles.markerWrap,
+          (state === "stale" || state === "disputed") && styles.markerDimmed,
+        ]}
+      >
         <View style={[styles.markerBubble, { backgroundColor: markerColor }]}>
           <Ionicons name={meta.iconName} size={19} color={colors.textInverse} />
         </View>
@@ -43,45 +52,12 @@ function IncidentMapMarker({ incident, onPress }: IncidentMapMarkerProps) {
 
 export default memo(IncidentMapMarker);
 
-function getUrgencyLabel(incident: IncidentReport) {
-  const urgency = incident.urgencyLevel ?? incident.severity;
-
-  if (typeof incident.urgencyScore === "number") {
-    return `Urgency ${incident.urgencyScore}`;
-  }
-
-  if (urgency === "high") {
-    return "High urgency";
-  }
-
-  if (urgency === "medium") {
-    return "Medium urgency";
-  }
-
-  return "Low urgency";
-}
-
-function getMarkerColor(incident: IncidentReport) {
-  if (incident.status === "resolved") {
-    return colors.success;
-  }
-
-  const urgency = incident.urgencyLevel ?? incident.severity;
-
-  if (urgency === "high") {
-    return "#EF4444";
-  }
-
-  if (urgency === "medium") {
-    return "#F59E0B";
-  }
-
-  return "#10B981";
-}
-
 const styles = StyleSheet.create({
   markerWrap: {
     alignItems: "center",
+  },
+  markerDimmed: {
+    opacity: 0.55,
   },
   markerBubble: {
     width: 38,

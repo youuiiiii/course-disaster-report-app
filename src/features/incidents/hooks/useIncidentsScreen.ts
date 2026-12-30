@@ -1,179 +1,90 @@
+import { useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 
-import { getIncidentLabel, useI18n } from "../../../i18n";
-import { subscribeToIncidents } from "../../../services/incidentService";
+import { useIncidents } from "../../../contexts/IncidentsContext";
+import { getIncidentLabel, useI18n, type TranslationKey } from "../../../i18n";
 import type { IncidentReport } from "../../../types/incident";
 
-export type IncidentFilter =
-  | "all"
-  | "active"
-  | "monitoring"
-  | "resolved";
+export type IncidentFilter = "all" | "active" | "resolved" | "mine";
 
 export type IncidentSortMode = "latest" | "severity";
 
 export const INCIDENT_FILTER_OPTIONS: readonly {
   value: IncidentFilter;
-  label: string;
+  label: TranslationKey;
 }[] = [
-  {
-    value: "all",
-    label: "All",
-  },
-  {
-    value: "active",
-    label: "Active",
-  },
-  {
-    value: "monitoring",
-    label: "Monitoring",
-  },
-  {
-    value: "resolved",
-    label: "Resolved",
-  },
+  { value: "all", label: "incidents.filter.all" },
+  { value: "active", label: "incidents.filter.active" },
+  { value: "resolved", label: "incidents.filter.resolved" },
+  { value: "mine", label: "incidents.filter.mine" },
 ];
-
-export type IncidentsSummary = {
-  total: number;
-  active: number;
-  resolved: number;
-  highSeverity: number;
-};
 
 export const useIncidentsScreen = () => {
   const { t } = useI18n();
-  const [incidents, setIncidents] = useState<IncidentReport[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const { filter } = useLocalSearchParams<{ filter?: string }>();
+  const { incidents, myIncidents, loading, offline } = useIncidents();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedFilter, setSelectedFilter] = useState<IncidentFilter>("all");
   const [sortMode, setSortMode] = useState<IncidentSortMode>("latest");
 
   useEffect(() => {
-    setLoading(true);
-
-    const unsubscribe = subscribeToIncidents(
-      (items) => {
-        setIncidents(items);
-        setErrorMessage(null);
-        setLoading(false);
-      },
-      (error) => {
-        console.error("Incidents screen error:", error);
-        setErrorMessage(error.message || "Could not load incidents.");
-        setLoading(false);
-      }
-    );
-
-    return unsubscribe;
-  }, []);
+    if (filter === "mine") {
+      setSelectedFilter("mine");
+    }
+  }, [filter]);
 
   const filteredIncidents = useMemo(() => {
-    const normalizedQuery = searchQuery.trim().toLowerCase();
-    const filtered = incidents.filter((incident) => {
-      if (selectedFilter === "active" && incident.status !== "active") {
+    const words = searchQuery.trim().toLowerCase();
+    const list = selectedFilter === "mine" ? myIncidents : incidents;
+
+    const filtered = list.filter((incident) => {
+      if (
+        (selectedFilter === "active" || selectedFilter === "resolved") &&
+        incident.status !== selectedFilter
+      ) {
         return false;
       }
 
-      if (selectedFilter === "monitoring" && !isMonitoringIncident(incident)) {
-        return false;
-      }
-
-      if (selectedFilter === "resolved" && incident.status !== "resolved") {
-        return false;
-      }
-
-      if (!normalizedQuery) {
-        return true;
-      }
-
-      const searchableText = [
+      return [
         incident.title,
         incident.description,
         incident.address,
-        incident.category,
-        incident.domain,
-        incident.kind,
-        incident.status,
-        incident.severity,
-        incident.urgencyLevel,
-        incident.urgencyScore,
-        incident.verificationStatus,
-        incident.latestCommunityUpdateType,
-        getIncidentLabel(t, incident),
         incident.reportedBy,
+        getIncidentLabel(t, incident),
       ]
         .filter(Boolean)
         .join(" ")
-        .toLowerCase();
-
-      return searchableText.includes(normalizedQuery);
+        .toLowerCase()
+        .includes(words);
     });
 
-    return [...filtered].sort((a, b) => {
-      if (sortMode === "severity") {
-        return getIncidentUrgencyScore(b) - getIncidentUrgencyScore(a);
-      }
-
-      return getIncidentTime(b) - getIncidentTime(a);
-    });
-  }, [incidents, searchQuery, selectedFilter, sortMode, t]);
-
-  const summary = useMemo<IncidentsSummary>(() => {
-    return {
-      total: incidents.length,
-      active: incidents.filter((item) => item.status === "active").length,
-      resolved: incidents.filter((item) => item.status === "resolved").length,
-      highSeverity: incidents.filter((item) => {
-        return (item.urgencyLevel ?? item.severity) === "high";
-      }).length,
-    };
-  }, [incidents]);
-
-  const toggleSortMode = () => {
-    setSortMode((current) => (current === "latest" ? "severity" : "latest"));
-  };
+    // Both lists already come newest first.
+    return sortMode === "severity"
+      ? filtered.sort((a, b) => getUrgencyScore(b) - getUrgencyScore(a))
+      : filtered;
+  }, [incidents, myIncidents, searchQuery, selectedFilter, sortMode, t]);
 
   return {
     loading,
-    errorMessage,
-
-    incidents,
+    offline,
     filteredIncidents,
-    summary,
-
     searchQuery,
     setSearchQuery,
     selectedFilter,
     setSelectedFilter,
     sortMode,
-    toggleSortMode,
+    toggleSortMode: () =>
+      setSortMode((current) => (current === "latest" ? "severity" : "latest")),
   };
 };
 
-function isMonitoringIncident(incident: IncidentReport) {
-  return (
-    incident.status === "active" &&
-    (incident.verificationStatus === "pending" ||
-      incident.trustStatus === "questioned" ||
-      (incident.conditionUpdateCount ?? 0) > 0)
-  );
-}
-
-function getIncidentUrgencyScore(incident: IncidentReport) {
+function getUrgencyScore(incident: IncidentReport) {
   if (typeof incident.urgencyScore === "number") {
     return incident.urgencyScore;
   }
 
   const level = incident.urgencyLevel ?? incident.severity;
 
-  if (level === "high") return 90;
-  if (level === "medium") return 55;
-  return 20;
-}
-
-function getIncidentTime(incident: IncidentReport) {
-  return incident.createdAt?.getTime() ?? 0;
+  return level === "high" ? 90 : level === "medium" ? 55 : 20;
 }

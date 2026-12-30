@@ -2,12 +2,11 @@ import { StyleSheet } from "react-native";
 
 import { colors } from "../theme/colors";
 import { radius, shadow, spacing } from "../theme/layout";
-import { typography } from "../theme/typography";
 
 export const mapStyles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#0C7186",
+    backgroundColor: colors.heroGradient[0],
   },
   container: {
     flex: 1,
@@ -67,26 +66,12 @@ export const mapStyles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: "rgba(248,250,252,0.76)",
   },
-  errorBanner: {
+  notices: {
     position: "absolute",
     top: spacing.md,
     left: spacing.lg,
     right: spacing.lg,
-    flexDirection: "row",
-    alignItems: "center",
     gap: spacing.sm,
-    backgroundColor: colors.dangerSoft,
-    borderRadius: radius.lg,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderWidth: 1,
-    borderColor: "rgba(239,68,68,0.14)",
-    ...shadow.card,
-  },
-  errorText: {
-    flex: 1,
-    ...typography.caption,
-    color: colors.dangerDark,
   },
   mapActions: {
     position: "absolute",
@@ -123,6 +108,8 @@ export const mapStyles = StyleSheet.create({
     gap: spacing.md,
   },
   legendGroup: {
+    flexWrap: "wrap",
+    flexShrink: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
@@ -151,28 +138,6 @@ export const mapStyles = StyleSheet.create({
   visibleCountText: {
     fontSize: 12,
     fontWeight: "700",
-    color: "#4B658A",
-  },
-  statusStrip: {
-    minHeight: 30,
-    paddingHorizontal: spacing.xl,
-    backgroundColor: colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-  },
-  liveDot: {
-    width: 7,
-    height: 7,
-    borderRadius: radius.full,
-    backgroundColor: colors.success,
-  },
-  statusStripText: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: colors.textSoft,
+    color: colors.textMuted,
   },
 });

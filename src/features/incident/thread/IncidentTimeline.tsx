@@ -12,15 +12,16 @@ import type {
   IncidentVerification,
 } from "../../../types/incident";
 import {
-  formatIncidentDate,
   getConditionLabel,
   getCommunityUpdateMeta,
   getTimelineIcon,
   getVerificationColor,
   getVerificationLabel,
 } from "./threadLabels";
+import { CLEARED_BY_LIMIT } from "../../../utils/communityRules";
 import type { TimelineItem } from "./types";
-import { useI18n } from "../../../i18n";
+import { type LanguageCode, type TFunction, useI18n } from "../../../i18n";
+import { formatDateTime } from "../../../utils/time";
 
 type IncidentTimelineProps = {
   incident: IncidentReport;
@@ -38,14 +39,14 @@ export default function IncidentTimeline({
   const { t, language } = useI18n();
 
   const items = useMemo(() => {
-    return buildTimelineItems({ incident, verifications, replies }, t, language as any).slice(
+    return buildTimelineItems({ incident, verifications, replies }, t, language).slice(
       0,
       MAX_VISIBLE_ITEMS
     );
   }, [incident, verifications, replies, t, language]);
 
   return (
-    <View style={styles.section}>
+    <View>
       <View style={styles.header}>
         <View>
           <Text style={styles.title}>{t("incident.timeline.title")}</Text>
@@ -68,7 +69,7 @@ export default function IncidentTimeline({
             item={item}
             isLast={index === items.length - 1}
             t={t}
-            language={language as any}
+            language={language}
           />
         ))}
       </View>
@@ -78,8 +79,8 @@ export default function IncidentTimeline({
 
 function buildTimelineItems(
   { incident, verifications, replies }: IncidentTimelineProps,
-  t: any,
-  language: "en" | "id"
+  t: TFunction,
+  language: LanguageCode
 ): TimelineItem[] {
   const reportItem: TimelineItem = {
     id: `report-${incident.id}`,
@@ -88,7 +89,7 @@ function buildTimelineItems(
     title: t("incident.timeline.reportCreated"),
     message: incident.title || t("incident.timeline.reportMessage"),
     author: incident.reportedBy,
-    color: colors.info,
+    color: colors.infoDark,
     badgeLabel: t("incident.timeline.reportBadge"),
   };
 
@@ -113,17 +114,16 @@ function buildTimelineItems(
         id: `reply-${item.id}`,
         kind: "reply",
         date: item.createdAt,
-        title: t(updateMeta.label as any),
+        title: t(updateMeta.label),
         message: item.message,
         author: item.userName,
         imageUri: item.imageUri,
         color: updateMeta.color,
-        badgeLabel: item.imageUri
-          ? `${t(updateMeta.shortLabel as any)} + photo`
-          : t(updateMeta.shortLabel as any),
+        badgeLabel: t("incident.timeline.conditionBadge"),
       };
     });
 
+  const closedByCommunity = incident.resolvedBy === "System";
   const resolvedItem: TimelineItem[] =
     incident.status === "resolved"
       ? [
@@ -133,9 +133,10 @@ function buildTimelineItems(
             date: incident.resolvedAt,
             title: t("incident.timeline.resolvedTitle"),
             message:
-              incident.resolutionNote ||
-              t("incident.timeline.resolvedMessage"),
-            author: incident.resolvedBy,
+              closedByCommunity
+              ? t("incident.timeline.closedByCommunity", { count: CLEARED_BY_LIMIT })
+              : incident.resolutionNote || t("incident.timeline.resolvedMessage"),
+            author: closedByCommunity ? "SIGAP" : incident.resolvedBy,
             imageUri: incident.resolvedImageUri,
             color: colors.success,
             badgeLabel: t("incident.timeline.resolvedBadge"),
@@ -156,8 +157,8 @@ function TimelineRow({
 }: {
   item: TimelineItem;
   isLast: boolean;
-  t: any;
-  language: "en" | "id";
+  t: TFunction;
+  language: LanguageCode;
 }) {
   return (
     <View style={styles.row}>
@@ -187,7 +188,7 @@ function TimelineRow({
         </Text>
 
         <Text style={styles.meta} numberOfLines={1}>
-          {t("incident.timeline.meta", { author: item.author || t("incident.timeline.defaultAuthor"), date: formatIncidentDate(item.date, t, language) })}
+          {t("incident.timeline.meta", { author: item.author || t("common.anonymous"), date: formatDateTime(item.date, t, language) })}
           {item.imageUri ? t("incident.timeline.hasPhoto") : ""}
         </Text>
       </View>
@@ -200,9 +201,6 @@ function getTime(date?: Date) {
 }
 
 const styles = StyleSheet.create({
-  section: {
-    marginTop: spacing.md,
-  },
   header: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -265,7 +263,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
     fontWeight: "500",
-    color: "#475569",
+    color: colors.textMuted,
   },
   meta: {
     marginTop: spacing.xs,

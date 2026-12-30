@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 
+import { useI18n } from "../../../i18n";
 import { colors } from "../../../theme/colors";
 import { radius, shadow, spacing } from "../../../theme/layout";
 
@@ -20,7 +21,6 @@ type IncidentModalShellProps = {
   submitting?: boolean;
   children: React.ReactNode;
   footer?: React.ReactNode;
-  headerRight?: React.ReactNode;
   onClose: () => void;
 };
 
@@ -31,22 +31,24 @@ export default function IncidentModalShell({
   submitting = false,
   children,
   footer,
-  headerRight,
   onClose,
 }: IncidentModalShellProps) {
+  const { t } = useI18n();
+
   return (
     <Modal
       visible={visible}
       transparent
       animationType="slide"
       statusBarTranslucent
-      onRequestClose={onClose}
+      onRequestClose={submitting ? undefined : onClose}
     >
       <View style={styles.backdrop}>
         <Pressable
           style={styles.backdropPressArea}
           disabled={submitting}
           onPress={onClose}
+          accessible={false}
         />
 
         <KeyboardAvoidingView
@@ -58,18 +60,18 @@ export default function IncidentModalShell({
 
             <View style={styles.header}>
               <View style={styles.headerText}>
-                <Text style={styles.title}>{title.toUpperCase()}</Text>
+                <Text style={styles.title}>{title}</Text>
 
                 {subtitle ? (
                   <Text style={styles.subtitle}>{subtitle}</Text>
                 ) : null}
               </View>
 
-              {headerRight ? headerRight : null}
-
               <Pressable
                 disabled={submitting}
                 onPress={onClose}
+                accessibilityRole="button"
+                accessibilityLabel={t("common.close")}
                 style={({ pressed }) => [
                   styles.closeButton,
                   pressed && styles.closeButtonPressed,
@@ -142,7 +144,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "900",
     color: colors.text,
-    letterSpacing: 1,
   },
   subtitle: {
     marginTop: 2,

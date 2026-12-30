@@ -8,22 +8,26 @@ import { spacing } from "../../theme/layout";
 
 const HOME_ROUTE = "/(tabs)" as Href;
 
-export default function BackButton({
-  color = colors.primary,
-}: {
-  color?: string;
-}) {
+/** A shared link opens a screen without anything to go back to. */
+export const useGoBack = () => {
   const router = useRouter();
-  const { t } = useI18n();
 
-  const goBack = () => {
-    // A shared link opens the screen without anything to go back to.
+  return () => {
     if (router.canGoBack()) {
       router.back();
     } else {
       router.replace(HOME_ROUTE);
     }
   };
+};
+
+export default function BackButton({
+  color = colors.primary,
+}: {
+  color?: string;
+}) {
+  const goBack = useGoBack();
+  const { t } = useI18n();
 
   return (
     <Pressable

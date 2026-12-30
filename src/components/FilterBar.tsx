@@ -1,40 +1,33 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
 
+import type { AppIconName } from "../constants/incident";
+import { useI18n } from "../i18n";
 import { colors } from "../theme/colors";
 import { radius, spacing } from "../theme/layout";
+import type { IncidentCategory } from "../types/incident";
 
-export type MapFilterValue =
-  | "all"
-  | "natural_disaster"
-  | "fire_emergency"
-  | "accident_infrastructure"
-  | "medical_rescue"
-  | "security_public_order";
-
-type AppIconName = keyof typeof Ionicons.glyphMap;
+export type MapFilterValue = "all" | IncidentCategory;
 
 type FilterBarProps = {
   selectedFilter: MapFilterValue;
   onChange: (value: MapFilterValue) => void;
 };
 
-type FilterItem = {
-  value: MapFilterValue;
-  label: string;
-  iconName: AppIconName;
-};
-
-const MAP_FILTERS: FilterItem[] = [
-  { value: "all", label: "All", iconName: "layers" },
-  { value: "natural_disaster", label: "Nature", iconName: "thunderstorm-outline" },
-  { value: "fire_emergency", label: "Fire", iconName: "flame-outline" },
-  { value: "accident_infrastructure", label: "Accident", iconName: "car-outline" },
-  { value: "medical_rescue", label: "Medical", iconName: "medkit-outline" },
-  { value: "security_public_order", label: "Security", iconName: "shield-half-outline" },
+const MAP_FILTERS: { value: MapFilterValue; iconName: AppIconName }[] = [
+  { value: "all", iconName: "layers" },
+  { value: "natural_disaster", iconName: "thunderstorm-outline" },
+  { value: "fire_emergency", iconName: "flame-outline" },
+  { value: "accident_infrastructure", iconName: "car-outline" },
+  { value: "medical_rescue", iconName: "medkit-outline" },
+  { value: "security_public_order", iconName: "shield-half-outline" },
+  { value: "missing_lost", iconName: "search-outline" },
+  { value: "other", iconName: "help-circle-outline" },
 ];
 
 export default function FilterBar({ selectedFilter, onChange }: FilterBarProps) {
+  const { t } = useI18n();
+
   return (
     <ScrollView
       horizontal
@@ -48,6 +41,8 @@ export default function FilterBar({ selectedFilter, onChange }: FilterBarProps) 
           <Pressable
             key={item.value}
             onPress={() => onChange(item.value)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
             style={({ pressed }) => [
               styles.chip,
               active && styles.chipActive,
@@ -60,7 +55,7 @@ export default function FilterBar({ selectedFilter, onChange }: FilterBarProps) 
               color={active ? colors.textInverse : colors.primaryContainer}
             />
             <Text style={[styles.label, active && styles.labelActive]}>
-              {item.label}
+              {t(`map.filter.${item.value}`)}
             </Text>
           </Pressable>
         );

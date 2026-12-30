@@ -1,25 +1,24 @@
-import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
+import { type Href, useRouter } from "expo-router";
+import { StyleSheet, View } from "react-native";
 
-import AppCard from "../../components/ui/AppCard";
+import IncidentCard from "../../components/IncidentCard";
+import IncidentListNotice from "../../components/IncidentListNotice";
 import AppScreen from "../../components/ui/AppScreen";
-import IconBadge from "../../components/ui/IconBadge";
+import EmptyState from "../../components/ui/EmptyState";
 import LoadingState from "../../components/ui/LoadingState";
-import { colors } from "../../theme/colors";
+import { useI18n } from "../../i18n";
 import { spacing } from "../../theme/layout";
-import { typography } from "../../theme/typography";
 import type { IncidentReport } from "../../types/incident";
 import IncidentsHeader from "./components/IncidentsHeader";
-import IncidentList from "./components/IncidentList";
 import { useIncidentsScreen } from "./hooks/useIncidentsScreen";
 
 export default function IncidentsScreen() {
+  const router = useRouter();
+  const { t } = useI18n();
   const {
     loading,
-    errorMessage,
+    offline,
     filteredIncidents,
-    summary,
     searchQuery,
     setSearchQuery,
     selectedFilter,
@@ -28,25 +27,21 @@ export default function IncidentsScreen() {
     toggleSortMode,
   } = useIncidentsScreen();
 
-  const handleOpenIncident = (incident: IncidentReport) => {
-    router.push({
-      pathname: "/(tabs)/incident/[id]",
-      params: { id: incident.id },
-    });
+  const openIncident = (incident: IncidentReport) => {
+    router.push(`/incident/${incident.id}` as Href);
   };
 
   if (loading) {
     return (
       <AppScreen scroll={false} contentContainerStyle={styles.loadingContainer}>
-        <LoadingState message="Loading incidents..." />
+        <LoadingState message={t("incidents.loading")} />
       </AppScreen>
     );
   }
 
   return (
-    <AppScreen withPadding={false} contentContainerStyle={styles.screenContent}>
+    <AppScreen withPadding={false}>
       <IncidentsHeader
-        summary={summary}
         searchQuery={searchQuery}
         selectedFilter={selectedFilter}
         sortMode={sortMode}
@@ -57,23 +52,22 @@ export default function IncidentsScreen() {
       />
 
       <View style={styles.body}>
-        {errorMessage ? (
-          <AppCard variant="muted" style={styles.errorCard}>
-            <IconBadge variant="danger" size="md" rounded={false}>
-              <Ionicons name="warning" size={22} color={colors.danger} />
-            </IconBadge>
+        <IncidentListNotice />
 
-            <View style={styles.errorContent}>
-              <Text style={styles.errorTitle}>Failed to load data</Text>
-              <Text style={styles.errorMessage}>{errorMessage}</Text>
-            </View>
-          </AppCard>
+        {filteredIncidents.length === 0 && !offline ? (
+          <EmptyState
+            title={t("incidents.empty.title")}
+            message={t("incidents.empty.message")}
+          />
         ) : null}
 
-        <IncidentList
-          incidents={filteredIncidents}
-          onOpenIncident={handleOpenIncident}
-        />
+        {filteredIncidents.map((incident) => (
+          <IncidentCard
+            key={incident.id}
+            incident={incident}
+            onPress={openIncident}
+          />
+        ))}
       </View>
     </AppScreen>
   );
@@ -83,31 +77,9 @@ const styles = StyleSheet.create({
   loadingContainer: {
     justifyContent: "center",
   },
-  screenContent: {
-    paddingBottom: 108,
-    backgroundColor: colors.background,
-  },
   body: {
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,
-  },
-  errorCard: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: spacing.md,
-    marginBottom: spacing.md,
-  },
-  errorContent: {
-    flex: 1,
-  },
-  errorTitle: {
-    marginBottom: 4,
-    fontSize: 14,
-    fontWeight: "800",
-    color: colors.danger,
-  },
-  errorMessage: {
-    ...typography.caption,
-    color: colors.textMuted,
+    gap: spacing.sm,
   },
 });

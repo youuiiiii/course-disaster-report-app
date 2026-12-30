@@ -10,5 +10,4 @@ export type TimelineItem = {
   author?: string | null;
   color: string;
   badgeLabel: string;
-  conditionLabel?: string;
 };

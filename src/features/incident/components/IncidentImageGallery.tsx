@@ -4,32 +4,26 @@ import {
   Modal,
   Pressable,
   ScrollView,
-  StyleProp,
   StyleSheet,
   Text,
   View,
-  ViewStyle,
 } from "react-native";
 import { useMemo, useState } from "react";
 
+import { useI18n } from "../../../i18n";
 import { colors } from "../../../theme/colors";
 import { radius, spacing } from "../../../theme/layout";
-
-type IncidentImageGalleryVariant = "compact" | "detail";
 
 type IncidentImageGalleryProps = {
   imageUri?: string | null;
   imageUris?: string[];
-  variant?: IncidentImageGalleryVariant;
-  style?: StyleProp<ViewStyle>;
 };
 
 export default function IncidentImageGallery({
   imageUri,
   imageUris,
-  variant = "detail",
-  style,
 }: IncidentImageGalleryProps) {
+  const { t } = useI18n();
   const images = useMemo(() => {
     return normalizeImages(imageUri, imageUris);
   }, [imageUri, imageUris]);
@@ -39,42 +33,13 @@ export default function IncidentImageGallery({
     return null;
   }
 
-  if (variant === "compact") {
-    return (
-      <>
-        <Pressable
-          onPress={() => setPreviewUri(images[0])}
-          style={({ pressed }) => [
-            styles.compactFrame,
-            style,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Image source={{ uri: images[0] }} style={styles.image} />
-
-          {images.length > 1 ? (
-            <View style={styles.countBadge}>
-              <Ionicons name="images" size={13} color={colors.textInverse} />
-              <Text style={styles.countText}>{images.length}</Text>
-            </View>
-          ) : null}
-        </Pressable>
-
-        <ImagePreviewModal
-          imageUri={previewUri}
-          images={images}
-          onSelect={setPreviewUri}
-          onClose={() => setPreviewUri(null)}
-        />
-      </>
-    );
-  }
-
   return (
     <>
-      <View style={[styles.detailContainer, style]}>
+      <View style={styles.detailContainer}>
         <Pressable
           onPress={() => setPreviewUri(images[0])}
+          accessibilityRole="imagebutton"
+          accessibilityLabel={t("photo.open")}
           style={({ pressed }) => [
             styles.heroFrame,
             pressed && styles.pressed,
@@ -93,6 +58,8 @@ export default function IncidentImageGallery({
               <Pressable
                 key={`${item}-${index}`}
                 onPress={() => setPreviewUri(item)}
+                accessibilityRole="imagebutton"
+                accessibilityLabel={t("photo.number", { number: index + 1 })}
                 style={({ pressed }) => [
                   styles.thumbnailFrame,
                   pressed && styles.pressed,
@@ -128,17 +95,19 @@ function normalizeImages(imageUri?: string | null, imageUris?: string[]) {
   );
 }
 
-function ImagePreviewModal({
+export function ImagePreviewModal({
   imageUri,
-  images,
+  images = [],
   onSelect,
   onClose,
 }: {
   imageUri: string | null;
-  images: string[];
-  onSelect: (imageUri: string) => void;
+  images?: string[];
+  onSelect?: (imageUri: string) => void;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
+
   return (
     <Modal
       visible={Boolean(imageUri)}
@@ -148,11 +117,17 @@ function ImagePreviewModal({
       onRequestClose={onClose}
     >
       <View style={styles.previewBackdrop}>
-        <Pressable style={styles.previewCloseArea} onPress={onClose} />
+        <Pressable
+          style={styles.previewCloseArea}
+          onPress={onClose}
+          accessible={false}
+        />
 
         <View style={styles.previewHeader}>
           <Pressable
             onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel={t("common.close")}
             style={({ pressed }) => [
               styles.previewCloseButton,
               pressed && styles.pressed,
@@ -178,7 +153,11 @@ function ImagePreviewModal({
               return (
                 <Pressable
                   key={`${item}-${index}`}
-                  onPress={() => onSelect(item)}
+                  onPress={() => onSelect?.(item)}
+                  accessibilityRole="imagebutton"
+                  accessibilityLabel={t("photo.number", {
+                    number: index + 1,
+                  })}
                   style={[
                     styles.previewThumb,
                     active && styles.previewThumbActive,
@@ -196,14 +175,6 @@ function ImagePreviewModal({
 }
 
 const styles = StyleSheet.create({
-  compactFrame: {
-    marginTop: spacing.md,
-    width: "100%",
-    height: 154,
-    borderRadius: radius.lg,
-    overflow: "hidden",
-    backgroundColor: colors.border,
-  },
   detailContainer: {
     marginTop: spacing.md,
     gap: spacing.sm,
@@ -211,30 +182,12 @@ const styles = StyleSheet.create({
   heroFrame: {
     width: "100%",
     height: 230,
-    borderRadius: radius.xl,
     overflow: "hidden",
     backgroundColor: colors.border,
   },
   image: {
     width: "100%",
     height: "100%",
-  },
-  countBadge: {
-    position: "absolute",
-    right: spacing.sm,
-    bottom: spacing.sm,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    borderRadius: radius.full,
-    backgroundColor: "rgba(15, 23, 42, 0.78)",
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 5,
-  },
-  countText: {
-    fontSize: 11,
-    fontWeight: "900",
-    color: colors.textInverse,
   },
   thumbnailRow: {
     gap: spacing.sm,

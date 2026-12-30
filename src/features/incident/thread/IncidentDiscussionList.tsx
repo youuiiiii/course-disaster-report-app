@@ -5,10 +5,8 @@ import { Text, View } from "react-native";
 import LoadingState from "../../../components/ui/LoadingState";
 import { colors } from "../../../theme/colors";
 import type { IncidentReply } from "../../../types/incident";
-import {
-  ImagePreviewModal,
-  ReplyItem,
-} from "./IncidentDiscussionItems";
+import { ImagePreviewModal } from "../components/IncidentImageGallery";
+import { ReplyItem } from "./IncidentDiscussionItems";
 import { incidentDiscussionStyles as styles } from "./incidentDiscussionStyles";
 import { useI18n } from "../../../i18n";
 

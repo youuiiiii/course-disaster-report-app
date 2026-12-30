@@ -6,73 +6,58 @@ import { colors } from "../../../theme/colors";
 import { radius, spacing } from "../../../theme/layout";
 import type { IncidentAccuracyVoteType } from "../../../types/incident";
 
-type AccuracyTone = "neutral" | "success" | "warning" | "danger";
-
 type IncidentAccuracyPanelProps = {
   accurateCount: number;
   inaccurateCount: number;
   currentUserVote: IncidentAccuracyVoteType | null;
-  disabledReason?: string | null;
-  label: string;
-  tone: AccuracyTone;
+  isOwnIncident: boolean;
   submitting: boolean;
   onVote: (voteType: IncidentAccuracyVoteType) => void;
 };
 
+/** Asks if the report was right, not if the incident is over. */
 export default function IncidentAccuracyPanel({
   accurateCount,
   inaccurateCount,
   currentUserVote,
-  disabledReason,
-  label,
-  tone,
+  isOwnIncident,
   submitting,
   onVote,
 }: IncidentAccuracyPanelProps) {
   const { t } = useI18n();
-  const toneColor = getToneColor(tone);
-  const disabled = Boolean(disabledReason) || submitting;
+  const disabled = isOwnIncident || submitting;
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <View style={styles.titleGroup}>
-          <Text style={styles.title}>{t("incident.accuracy.title")}</Text>
-          <Text style={styles.subtitle}>
-            {disabledReason ?? t("incident.accuracy.subtitle")}
-          </Text>
-        </View>
-
-        <View
-          style={[
-            styles.statusPill,
-            {
-              backgroundColor: toneColor,
-            },
-          ]}
-        >
-          <Text style={styles.statusText}>{label}</Text>
-        </View>
+      <View>
+        <Text style={styles.title}>{t("incident.accuracy.title")}</Text>
+        <Text style={styles.subtitle}>
+          {t(
+            isOwnIncident
+              ? "incident.accuracy.own"
+              : "incident.accuracy.subtitle"
+          )}
+        </Text>
       </View>
 
       <View style={styles.actions}>
         <AccuracyButton
-          label={t("incident.accuracy.active")}
+          label={t("incident.accuracy.yes")}
           count={accurateCount}
-          iconName="warning"
+          iconName="thumbs-up"
           active={currentUserVote === "accurate"}
           disabled={disabled}
-          color={colors.danger}
+          color={colors.success}
           onPress={() => onVote("accurate")}
         />
 
         <AccuracyButton
-          label={t("incident.accuracy.clear")}
+          label={t("incident.accuracy.no")}
           count={inaccurateCount}
-          iconName="checkmark-circle"
+          iconName="thumbs-down"
           active={currentUserVote === "inaccurate"}
           disabled={disabled}
-          color={colors.success}
+          color={colors.danger}
           onPress={() => onVote("inaccurate")}
         />
       </View>
@@ -101,6 +86,8 @@ function AccuracyButton({
     <Pressable
       disabled={disabled || active}
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active, disabled }}
       style={({ pressed }) => [
         styles.voteButton,
         active && {
@@ -138,40 +125,14 @@ function AccuracyButton({
   );
 }
 
-function getToneColor(tone: AccuracyTone) {
-  if (tone === "success") {
-    return colors.success;
-  }
-
-  if (tone === "danger") {
-    return colors.danger;
-  }
-
-  if (tone === "warning") {
-    return colors.warningDark;
-  }
-
-  return colors.textMuted;
-}
-
 const styles = StyleSheet.create({
   container: {
-    marginTop: spacing.xl,
     gap: spacing.md,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: spacing.md,
-  },
-  titleGroup: {
-    flex: 1,
   },
   title: {
-    fontSize: 13,
+    fontSize: 16,
     fontWeight: "900",
     color: colors.text,
-    letterSpacing: 0.5,
   },
   subtitle: {
     marginTop: 2,
@@ -180,24 +141,13 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: colors.textMuted,
   },
-  statusPill: {
-    borderRadius: radius.sm,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  statusText: {
-    fontSize: 10,
-    fontWeight: "900",
-    color: colors.textInverse,
-    textTransform: "uppercase",
-  },
   actions: {
     flexDirection: "row",
     gap: spacing.sm,
   },
   voteButton: {
     flex: 1,
-    height: 48,
+    minHeight: 48,
     borderRadius: radius.sm,
     borderWidth: 1,
     borderColor: colors.border,

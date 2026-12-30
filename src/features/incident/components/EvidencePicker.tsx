@@ -3,17 +3,13 @@ import { Image, StyleSheet, Text, View } from "react-native";
 
 import AppButton from "../../../components/ui/AppButton";
 import AppCard from "../../../components/ui/AppCard";
-import IconBadge from "../../../components/ui/IconBadge";
 import SectionHeader from "../../../components/ui/SectionHeader";
+import { useI18n } from "../../../i18n";
 import { colors } from "../../../theme/colors";
-import { radius, spacing } from "../../../theme/layout";
+import { spacing } from "../../../theme/layout";
 import { typography } from "../../../theme/typography";
 
 type EvidencePickerProps = {
-  title: string;
-  subtitle: string;
-  emptyTitle: string;
-  emptyMessage: string;
   imageUri: string | null;
   disabled?: boolean;
   onTakePhoto: () => void;
@@ -22,19 +18,20 @@ type EvidencePickerProps = {
 };
 
 export default function EvidencePicker({
-  title,
-  subtitle,
-  emptyTitle,
-  emptyMessage,
   imageUri,
   disabled = false,
   onTakePhoto,
   onPickFromGallery,
   onRemoveImage,
 }: EvidencePickerProps) {
+  const { t } = useI18n();
+
   return (
     <View style={styles.section}>
-      <SectionHeader title={title} subtitle={subtitle} />
+      <SectionHeader
+        title={t("evidence.photo")}
+        subtitle={t("evidence.photoHint")}
+      />
 
       {imageUri ? (
         <AppCard padding="none" style={styles.imageCard}>
@@ -47,11 +44,11 @@ export default function EvidencePicker({
                 size={18}
                 color={colors.success}
               />
-              <Text style={styles.imageText}>Evidence photo selected</Text>
+              <Text style={styles.imageText}>{t("evidence.photoSelected")}</Text>
             </View>
 
             <AppButton
-              title="Remove"
+              title={t("photo.remove")}
               variant="ghost"
               size="sm"
               disabled={disabled}
@@ -60,20 +57,11 @@ export default function EvidencePicker({
             />
           </View>
         </AppCard>
-      ) : (
-        <AppCard variant="outlined" style={styles.emptyCard}>
-          <IconBadge variant="neutral" size="lg" rounded={false}>
-            <Ionicons name="camera" size={28} color={colors.textMuted} />
-          </IconBadge>
-
-          <Text style={styles.emptyTitle}>{emptyTitle}</Text>
-          <Text style={styles.emptyMessage}>{emptyMessage}</Text>
-        </AppCard>
-      )}
+      ) : null}
 
       <View style={styles.actions}>
         <AppButton
-          title="Take Photo"
+          title={t("common.camera")}
           variant="primary"
           size="md"
           disabled={disabled}
@@ -85,7 +73,7 @@ export default function EvidencePicker({
         />
 
         <AppButton
-          title="Choose Gallery"
+          title={t("common.gallery")}
           variant="secondary"
           size="md"
           disabled={disabled}
@@ -130,26 +118,7 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   removeText: {
-    color: colors.danger,
-  },
-  emptyCard: {
-    alignItems: "center",
-    borderStyle: "dashed",
-    borderRadius: radius["2xl"],
-    paddingVertical: spacing["2xl"],
-  },
-  emptyTitle: {
-    marginTop: spacing.md,
-    fontSize: 15,
-    fontWeight: "900",
-    color: colors.text,
-    textAlign: "center",
-  },
-  emptyMessage: {
-    marginTop: spacing.sm,
-    ...typography.caption,
-    color: colors.textMuted,
-    textAlign: "center",
+    color: colors.dangerDark,
   },
   actions: {
     flexDirection: "row",
