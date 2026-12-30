@@ -9,7 +9,7 @@
     "web": "expo start --web",
     "lint": "eslint app src tests --max-warnings 0",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run tests/communityRules.test.ts",
+    "test": "vitest run --exclude tests/firestore.rules.test.ts",
     "test:rules": "npx firebase-tools@15 emulators:exec --only firestore --project demo-disaster-report \"vitest run tests/firestore.rules.test.ts\""
   },
   "dependencies": {
@@ -29,7 +29,6 @@
     "expo-linear-gradient": "~15.0.8",
     "expo-linking": "~8.0.12",
     "expo-location": "~19.0.8",
-    "expo-notifications": "~0.32.17",
     "expo-router": "~6.0.24",
     "expo-sharing": "~14.0.8",
     "expo-splash-screen": "~31.0.13",

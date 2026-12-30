@@ -1,3 +1,5 @@
+import { mergeEarthquakes } from "../utils/earthquakes";
+
 export type BmkgEarthquake = {
   Tanggal?: string;
   Jam?: string;
@@ -18,13 +20,10 @@ type BmkgEarthquakeResponse = {
   };
 };
 
-const BMKG_EARTHQUAKE_URL =
-  "https://data.bmkg.go.id/DataMKG/TEWS/gempaterkini.json";
+const BMKG_FEEDS = "https://data.bmkg.go.id/DataMKG/TEWS";
 
-export const fetchRecentBmkgEarthquakes = async (): Promise<
-  BmkgEarthquake[]
-> => {
-  const response = await fetch(BMKG_EARTHQUAKE_URL);
+const fetchFeed = async (name: string): Promise<BmkgEarthquake[]> => {
+  const response = await fetch(`${BMKG_FEEDS}/${name}.json`);
 
   if (!response.ok) {
     throw new Error("Could not fetch BMKG earthquake data.");
@@ -33,4 +32,30 @@ export const fetchRecentBmkgEarthquakes = async (): Promise<
   const data = (await response.json()) as BmkgEarthquakeResponse;
 
   return Array.isArray(data.Infogempa?.gempa) ? data.Infogempa.gempa : [];
+};
+
+/**
+ * BMKG splits recent quakes over two feeds: magnitude 5 and up, and smaller
+ * ones that people felt. `complete` is false when one of the two is missing.
+ */
+export const fetchRecentBmkgEarthquakes = async (): Promise<{
+  earthquakes: BmkgEarthquake[];
+  complete: boolean;
+}> => {
+  const results = await Promise.allSettled([
+    fetchFeed("gempaterkini"),
+    fetchFeed("gempadirasakan"),
+  ]);
+  const lists = results.flatMap((result) =>
+    result.status === "fulfilled" ? [result.value] : []
+  );
+
+  if (lists.length === 0) {
+    throw new Error("Could not fetch BMKG earthquake data.");
+  }
+
+  return {
+    earthquakes: mergeEarthquakes(lists),
+    complete: lists.length === results.length,
+  };
 };

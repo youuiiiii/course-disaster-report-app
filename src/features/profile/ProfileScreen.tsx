@@ -19,12 +19,9 @@ import AppScreen from "../../components/ui/AppScreen";
 import LoadingState from "../../components/ui/LoadingState";
 import { useAuth } from "../../contexts/AuthContext";
 import { useI18n } from "../../i18n";
-import { fetchRecentBmkgEarthquakes } from "../../services/bmkgService";
-import {
-  checkAndNotifyNearbyDisaster,
-  checkAndNotifyNearbyIncidents,
-} from "../../services/notifications";
 import { colors } from "../../theme/colors";
+import { formatDistance, getNearestIncident } from "../../utils/geo";
+import { requestCurrentPosition } from "../../utils/location";
 import type { ProfileStats } from "./hooks/useProfileScreen";
 import { useProfileScreen } from "./hooks/useProfileScreen";
 import { profileStyles as styles } from "./profileStyles";
@@ -33,6 +30,7 @@ const EARTHQUAKE_ROUTE = "/earthquake" as Href;
 const EDUCATION_ROUTE = "/education" as Href;
 const MODERATION_ROUTE = "/moderation" as Href;
 const ACTIVITY_ROUTE = "/(tabs)/activity" as Href;
+const NEARBY_INCIDENT_METERS = 5000;
 
 type AppIconName = keyof typeof Ionicons.glyphMap;
 
@@ -59,8 +57,7 @@ export default function ProfileScreen() {
   const { t, language, languageOptions, setLanguage } = useI18n();
   const [isEditingName, setIsEditingName] = useState(false);
   const [logoutModalVisible, setLogoutModalVisible] = useState(false);
-  const [checkingAlerts, setCheckingAlerts] = useState(false);
-  const [checkingBmkg, setCheckingBmkg] = useState(false);
+  const [checkingNearby, setCheckingNearby] = useState(false);
 
   const roleLabel = isModerator
     ? t("profile.role.moderator")
@@ -90,35 +87,33 @@ export default function ProfileScreen() {
     setIsEditingName(false);
   };
 
-  const handleNearbyAlerts = async () => {
-    setCheckingAlerts(true);
-
-    const result = await checkAndNotifyNearbyIncidents(reports);
-
-    setCheckingAlerts(false);
-    Alert.alert(
-      result.notified
-        ? t("profile.alert.nearbySent.title")
-        : t("profile.alert.nearbyChecked.title"),
-      result.message
-    );
-  };
-
-  const handleBmkgAlerts = async () => {
+  const checkNearbyIncidents = async () => {
     try {
-      setCheckingBmkg(true);
-      const earthquakes = await fetchRecentBmkgEarthquakes();
-      await checkAndNotifyNearbyDisaster(earthquakes);
-      router.push(EARTHQUAKE_ROUTE);
-    } catch (error) {
+      setCheckingNearby(true);
+      const position = await requestCurrentPosition();
+
+      if (!position) {
+        Alert.alert(t("profile.nearby.title"), t("profile.nearby.noLocation"));
+        return;
+      }
+
+      const { incident, distance } = getNearestIncident(position, reports);
+
       Alert.alert(
-        t("profile.alert.bmkgError.title"),
-        error instanceof Error
-          ? error.message
-          : t("profile.alert.bmkgError.message")
+        t("profile.nearby.title"),
+        incident && distance !== null && distance <= NEARBY_INCIDENT_METERS
+          ? t("profile.nearby.found", {
+              title: incident.title,
+              distance: formatDistance(distance),
+            })
+          : t("profile.nearby.none", {
+              distance: formatDistance(NEARBY_INCIDENT_METERS),
+            })
       );
+    } catch {
+      Alert.alert(t("profile.nearby.title"), t("profile.nearby.noLocation"));
     } finally {
-      setCheckingBmkg(false);
+      setCheckingNearby(false);
     }
   };
 
@@ -245,18 +240,17 @@ export default function ProfileScreen() {
             <Text style={styles.sectionTitle}>{t("profile.title.settings")}</Text>
             <AppCard style={styles.settingsCard} padding="none">
               <SettingsRow
-                iconName="notifications-outline"
+                iconName="locate-outline"
                 title={t("profile.settings.nearbyAlerts")}
                 subtitle={t("profile.settings.nearbyAlertsDesc")}
-                busy={checkingAlerts}
-                onPress={handleNearbyAlerts}
+                busy={checkingNearby}
+                onPress={checkNearbyIncidents}
               />
               <SettingsRow
                 iconName="pulse-outline"
                 title={t("profile.settings.bmkg")}
                 subtitle={t("profile.settings.bmkgDesc")}
-                busy={checkingBmkg}
-                onPress={handleBmkgAlerts}
+                onPress={() => router.push(EARTHQUAKE_ROUTE)}
               />
               <SettingsRow
                 iconName="book-outline"

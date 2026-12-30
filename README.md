@@ -12,7 +12,8 @@ I built it with Expo and React Native for my mobile programming course at Univer
 - **Check** other people's reports: vote on accuracy when you are nearby, add a photo verification, or post how the situation is changing.
 - **Close** a report when it is over. A moderator can do it, or three different people who say it is safe.
 - **Moderate**: reports voted down by a majority of at least five go to a moderator, who restores or hides them.
-- **Earthquakes** from BMKG with alerts, plus safety education and an SOS shortcut.
+- **Earthquakes** from BMKG, with a check for quakes near you in the last hour. The app does not send alerts.
+- **Emergency button** that opens the dialer with 112. It does not tell anyone else.
 - English and Indonesian.
 
 ## How trust is enforced
@@ -59,7 +60,7 @@ npm run test:rules    # security rules, needs Java 21
 ```text
 app/                 routes (Expo Router)
 src/features/        one folder per screen, with its hooks and components
-src/services/        Firestore, Cloudinary, BMKG and notifications
+src/services/        Firestore, Cloudinary and BMKG
 src/utils/           pure logic, such as trust scores and community rules
 firestore.rules      who may change what
 tests/               rules and logic tests
@@ -69,4 +70,4 @@ tests/               rules and logic tests
 
 Expo, React Native, TypeScript, Firebase Authentication, Firestore, React Native Maps, Cloudinary and the BMKG open data feed.
 
-[meyalf](https://github.com/meyalf) added the earthquake alert, the category filter, the missing person and lost item reports, and incident sharing.
+[meyalf](https://github.com/meyalf) added the first earthquake alert, the category filter, the missing person and lost item reports, and incident sharing.
