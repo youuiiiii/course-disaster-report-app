@@ -5,3 +5,6 @@ export const INCIDENT_CONTENT_REPORTS_COLLECTION = "incident_content_reports";
 export const ACCURACY_VOTES_COLLECTION = "accuracy_votes";
 
 export const MAX_REPORT_IMAGES = 4;
+
+/** The app lists only the newest reports, so it stays fast and cheap. */
+export const MAX_LISTED_REPORTS = 200;

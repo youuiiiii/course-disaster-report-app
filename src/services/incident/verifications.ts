@@ -111,8 +111,7 @@ export const createIncidentVerification = async (
       conditionStatus: payload.conditionStatus,
       note: payload.note.trim(),
       imageUri: payload.imageUri,
-      latitude: payload.latitude,
-      longitude: payload.longitude,
+      distanceFromIncidentMeters: payload.distanceFromIncidentMeters,
       userName: normalizeNullableString(payload.userName) ?? "Anonymous",
       actorKey,
       createdAt: serverTimestamp(),
@@ -141,4 +140,3 @@ export const createIncidentVerification = async (
 
   return verificationRef.id;
 };
-

@@ -1,14 +1,19 @@
 import {
-  User,
+  type AuthCredential,
+  EmailAuthProvider,
   GoogleAuthProvider,
+  type User,
   createUserWithEmailAndPassword,
+  deleteUser,
   onAuthStateChanged,
+  reauthenticateWithCredential,
   sendEmailVerification,
   signInWithCredential,
   signInWithEmailAndPassword,
   signOut,
   updateProfile,
 } from "firebase/auth";
+import type { AuthSessionResult } from "expo-auth-session";
 import * as Google from "expo-auth-session/providers/google";
 import * as WebBrowser from "expo-web-browser";
 import {
@@ -24,17 +29,12 @@ import {
 import { Platform } from "react-native";
 import { googleAuthClientIds } from "../config/env";
 import { auth } from "../services/firebase";
-import {
-  getUserAccess,
-  type UserRole,
-  type UserRoleSource,
-} from "../services/userRoleService";
+import { deleteAllMyReports } from "../services/incidentService";
+import { isUserModerator } from "../services/userRoleService";
 
 type AuthContextValue = {
   user: User | null;
   loading: boolean;
-  role: UserRole;
-  roleSource: UserRoleSource;
   roleLoading: boolean;
   isModerator: boolean;
   profileRevision: number;
@@ -46,12 +46,44 @@ type AuthContextValue = {
   }) => Promise<void>;
   logout: () => Promise<void>;
   loginWithGoogle: () => Promise<void>;
+  googleSignInAvailable: boolean;
+  /** True once the person has opened the link in the confirmation email. */
+  checkEmailVerified: () => Promise<boolean>;
+  resendVerificationEmail: () => Promise<void>;
+  /** Deletes this person's reports, then the login itself. */
+  deleteAccount: (password: string | null) => Promise<void>;
+};
+
+/** Signs in with a password, or only with Google. */
+export const hasPassword = (user: User | null) => {
+  return Boolean(
+    user?.providerData.some((provider) => provider.providerId === "password")
+  );
 };
 
 WebBrowser.maybeCompleteAuthSession();
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 const missingGoogleClientId = "missing-google-client-id.apps.googleusercontent.com";
+
+export class GoogleSignInCancelled extends Error {}
+
+const toGoogleCredential = (
+  response: AuthSessionResult | null
+): AuthCredential | null => {
+  if (response?.type !== "success") {
+    return null;
+  }
+
+  const idToken =
+    response.params.id_token ?? response.authentication?.idToken ?? null;
+  const accessToken =
+    response.params.access_token ?? response.authentication?.accessToken;
+
+  return idToken || accessToken
+    ? GoogleAuthProvider.credential(idToken, accessToken)
+    : null;
+};
 
 type AuthProviderProps = {
   children: ReactNode;
@@ -60,13 +92,11 @@ type AuthProviderProps = {
 export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const [role, setRole] = useState<UserRole>("reporter");
-  const [roleSource, setRoleSource] = useState<UserRoleSource>("default");
   const [roleLoading, setRoleLoading] = useState(false);
   const [isModerator, setIsModerator] = useState(false);
   const [profileRevision, setProfileRevision] = useState(0);
   const pendingGoogleLoginRef = useRef<{
-    resolve: () => void;
+    resolve: (credential: AuthCredential) => void;
     reject: (error: Error) => void;
   } | null>(null);
 
@@ -90,37 +120,22 @@ export function AuthProvider({ children }: AuthProviderProps) {
       setUser(currentUser);
       setLoading(false);
 
+      setIsModerator(false);
+
       if (!currentUser) {
-        setRole("reporter");
-        setRoleSource("default");
-        setIsModerator(false);
         setRoleLoading(false);
         return;
       }
 
       setRoleLoading(true);
 
-      getUserAccess(currentUser)
-        .then((access) => {
-          if (cancelled) {
-            return;
+      isUserModerator(currentUser)
+        .then((moderator) => {
+          if (!cancelled) {
+            setIsModerator(moderator);
           }
-
-          setRole(access.role);
-          setRoleSource(access.source);
-          setIsModerator(access.isModerator);
         })
-        .catch((error) => {
-          console.error("Role lookup error:", error);
-
-          if (cancelled) {
-            return;
-          }
-
-          setRole("reporter");
-          setRoleSource("default");
-          setIsModerator(false);
-        })
+        .catch((error) => console.warn("Role lookup skipped:", error))
         .finally(() => {
           if (!cancelled) {
             setRoleLoading(false);
@@ -143,39 +158,19 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
     if (googleAuthResponse.type !== "success") {
       pendingGoogleLoginRef.current = null;
-      pendingGoogleLogin.reject(new Error("Google sign-in was cancelled."));
+      pendingGoogleLogin.reject(new GoogleSignInCancelled());
       return;
     }
 
-    const finishGoogleLogin = async () => {
-      const idToken =
-        googleAuthResponse.params.id_token ??
-        googleAuthResponse.authentication?.idToken;
-      const accessToken =
-        googleAuthResponse.params.access_token ??
-        googleAuthResponse.authentication?.accessToken;
+    pendingGoogleLoginRef.current = null;
 
-      if (!idToken && !accessToken) {
-        throw new Error("Google did not return an auth token.");
-      }
+    const credential = toGoogleCredential(googleAuthResponse);
 
-      const credential = GoogleAuthProvider.credential(idToken, accessToken);
-      await signInWithCredential(auth, credential);
-    };
-
-    finishGoogleLogin()
-      .then(() => {
-        pendingGoogleLoginRef.current = null;
-        pendingGoogleLogin.resolve();
-      })
-      .catch((error) => {
-        pendingGoogleLoginRef.current = null;
-        pendingGoogleLogin.reject(
-          error instanceof Error
-            ? error
-            : new Error("Could not sign in with Google.")
-        );
-      });
+    if (credential) {
+      pendingGoogleLogin.resolve(credential);
+    } else {
+      pendingGoogleLogin.reject(new Error("Google did not return a token."));
+    }
   }, [googleAuthResponse]);
 
   const login = async (email: string, password: string) => {
@@ -221,43 +216,93 @@ export function AuthProvider({ children }: AuthProviderProps) {
     setProfileRevision((current) => current + 1);
   };
 
-  const loginWithGoogle = useCallback(async () => {
+  const requestGoogleCredential = useCallback(async () => {
     if (!activeGoogleClientId) {
-      throw new Error(
-        "Google sign-in needs OAuth client IDs. Add EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID for Android builds."
-      );
+      throw new Error("Google sign-in is not set up for this build.");
     }
 
-    const googleLoginCompletion = new Promise<void>((resolve, reject) => {
+    const completion = new Promise<AuthCredential>((resolve, reject) => {
       pendingGoogleLoginRef.current = { resolve, reject };
     });
+    // Cancelling is reported below, so this copy of the error can be ignored.
+    completion.catch(() => {});
 
     const promptResult = await promptGoogleAuth();
 
     if (promptResult.type !== "success") {
       pendingGoogleLoginRef.current = null;
-      throw new Error("Google sign-in was cancelled.");
+      throw new GoogleSignInCancelled();
     }
 
-    if (promptResult.params.id_token || promptResult.authentication?.idToken) {
+    const credential = toGoogleCredential(promptResult);
+
+    if (credential) {
       pendingGoogleLoginRef.current = null;
-      const credential = GoogleAuthProvider.credential(
-        promptResult.params.id_token ?? promptResult.authentication?.idToken,
-        promptResult.params.access_token ?? promptResult.authentication?.accessToken
-      );
-      await signInWithCredential(auth, credential);
-      return;
+      return credential;
     }
 
-    await googleLoginCompletion;
+    // On phones the token arrives a moment later, in googleAuthResponse.
+    return completion;
   }, [activeGoogleClientId, promptGoogleAuth]);
+
+  const loginWithGoogle = useCallback(async () => {
+    await signInWithCredential(auth, await requestGoogleCredential());
+  }, [requestGoogleCredential]);
+
+  const checkEmailVerified = useCallback(async () => {
+    const currentUser = auth.currentUser;
+
+    if (!currentUser) {
+      return false;
+    }
+
+    // The rules look at the token, so check that and not only the profile.
+    const token = await currentUser.getIdTokenResult();
+
+    if (token.claims.email_verified === true) {
+      return true;
+    }
+
+    await currentUser.reload();
+
+    if (!currentUser.emailVerified) {
+      return false;
+    }
+
+    await currentUser.getIdToken(true);
+    return true;
+  }, []);
+
+  const resendVerificationEmail = useCallback(async () => {
+    if (auth.currentUser) {
+      await sendEmailVerification(auth.currentUser);
+    }
+  }, []);
+
+  const deleteAccount = useCallback(
+    async (password: string | null) => {
+      const currentUser = auth.currentUser;
+
+      if (!currentUser) {
+        return;
+      }
+
+      const credential =
+        password !== null && currentUser.email
+          ? EmailAuthProvider.credential(currentUser.email, password)
+          : await requestGoogleCredential();
+
+      await reauthenticateWithCredential(currentUser, credential);
+      await deleteAllMyReports(currentUser.uid);
+      await deleteUser(currentUser);
+    },
+    [requestGoogleCredential]
+  );
 
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
       loading,
-      role,
-      roleSource,
       roleLoading,
       isModerator,
       profileRevision,
@@ -266,16 +311,22 @@ export function AuthProvider({ children }: AuthProviderProps) {
       updateUserProfile,
       logout,
       loginWithGoogle,
+      googleSignInAvailable: Boolean(activeGoogleClientId),
+      checkEmailVerified,
+      resendVerificationEmail,
+      deleteAccount,
     }),
     [
       user,
       loading,
-      role,
-      roleSource,
       roleLoading,
       isModerator,
       profileRevision,
       loginWithGoogle,
+      activeGoogleClientId,
+      checkEmailVerified,
+      resendVerificationEmail,
+      deleteAccount,
     ]
   );
 

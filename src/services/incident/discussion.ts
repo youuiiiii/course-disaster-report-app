@@ -192,17 +192,16 @@ export const submitIncidentAccuracyVote = async (
       updatedAt: serverTimestamp(),
     };
 
-    // A moderator's decision stands, so a restored report is not flagged again.
-    if (
-      reportData.moderationStatus === "visible" &&
-      !reportData.moderatedAt &&
-      shouldSendToReview(nextAccurate, nextInaccurate)
-    ) {
-      reportUpdate.moderationStatus = "under_review";
-      reportUpdate.moderationReason = "Auto-flagged by community accuracy votes.";
+    // Enough "not accurate" votes put a warning on the report, and enough
+    // "accurate" votes take it off again. A moderator's decision stands.
+    if (!reportData.moderatedAt) {
+      const disputed = shouldSendToReview(nextAccurate, nextInaccurate);
+      reportUpdate.moderationStatus = disputed ? "under_review" : "visible";
+      reportUpdate.moderationReason = disputed
+        ? "Voted not accurate by people nearby."
+        : null;
     }
 
     transaction.update(reportRef, reportUpdate);
   });
 };
-

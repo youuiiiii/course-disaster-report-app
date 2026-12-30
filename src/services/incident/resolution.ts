@@ -59,4 +59,3 @@ export const reopenIncidentReport = async (
     updatedAt: serverTimestamp(),
   });
 };
-

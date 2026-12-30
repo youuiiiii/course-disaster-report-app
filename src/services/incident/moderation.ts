@@ -45,7 +45,6 @@ export const createIncidentContentReport = async (
     note: payload.note?.trim() || null,
     actorKey: payload.actorKey,
     userName: normalizeNullableString(payload.userName),
-    userEmail: normalizeNullableString(payload.userEmail),
     status: "open",
     reviewedBy: null,
     reviewedAt: null,
@@ -158,4 +157,3 @@ export const markIncidentContentReportReviewed = async ({
     }
   );
 };
-

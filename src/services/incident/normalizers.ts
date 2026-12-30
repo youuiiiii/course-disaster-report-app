@@ -27,7 +27,6 @@ import {
   ModerationStatus,
   ProximityStatus,
   ReportLocationSource,
-  TrustStatus,
   VerificationStatus,
   VerificationType,
 } from "../../types/incident";
@@ -82,18 +81,6 @@ export const normalizeModerationStatus = (value: unknown): ModerationStatus => {
   }
 
   return "visible";
-};
-
-export const normalizeTrustStatus = (value: unknown): TrustStatus => {
-  if (
-    value === "unverified" ||
-    value === "community_confirmed" ||
-    value === "questioned"
-  ) {
-    return value;
-  }
-
-  return "unverified";
 };
 
 export const normalizeCommunityUpdateType = (value: unknown): CommunityUpdateType => {
@@ -224,10 +211,6 @@ export const normalizeSeverity = (value: unknown): IncidentSeverity => {
   }
 
   return "medium";
-};
-
-export const isIncidentSeverity = (value: unknown): value is IncidentSeverity => {
-  return value === "low" || value === "medium" || value === "high";
 };
 
 export const normalizeVerificationStatus = (value: unknown): VerificationStatus => {

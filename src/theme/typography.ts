@@ -1,11 +1,3 @@
-/**
- * Terra Design System — Typography Tokens
- *
- * Headlines: 700 weight — bold and commanding.
- * Body: 500 weight — medium for comfortable reading.
- * Labels/Captions: 700 weight, uppercase for metadata.
- * Generous line-height (1.6+) for unhurried reading.
- */
 export const typography = {
   hero: {
     fontSize: 32,

@@ -1,9 +1,3 @@
-/**
- * Dispatch layout tokens.
- *
- * Compact radii keep operational screens tidy, while subtle shadows help the
- * mobile dashboard cards read closer to the provided reference.
- */
 export const spacing = {
   xs: 4,
   sm: 8,

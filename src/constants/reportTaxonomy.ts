@@ -4,7 +4,6 @@ import type {
   IncidentImpactAnswers,
   IncidentImpactKey,
   IncidentKind,
-  IncidentSeverity,
   IncidentSubcategory,
   IncidentUrgencyLevel,
 } from "../types/incident";
@@ -20,8 +19,8 @@ export type ReportKindOption = {
   color: string;
   lightColor: string;
   baseUrgency: number;
-  legacyCategory: IncidentCategory;
-  legacySubcategory: IncidentSubcategory;
+  category: IncidentCategory;
+  subcategory: IncidentSubcategory;
 };
 
 export type ImpactQuestionOption = {
@@ -50,8 +49,8 @@ export const REPORT_KIND_OPTIONS: ReportKindOption[] = [
     color: "#EA580C",
     lightColor: "#FFEDD5",
     baseUrgency: 30,
-    legacyCategory: "accident_infrastructure",
-    legacySubcategory: "traffic_accident",
+    category: "accident_infrastructure",
+    subcategory: "traffic_accident",
   },
   {
     value: "flood_or_weather",
@@ -62,8 +61,8 @@ export const REPORT_KIND_OPTIONS: ReportKindOption[] = [
     color: "#2563EB",
     lightColor: "#DBEAFE",
     baseUrgency: 32,
-    legacyCategory: "natural_disaster",
-    legacySubcategory: "flood",
+    category: "natural_disaster",
+    subcategory: "flood",
   },
   {
     value: "fire_or_smoke",
@@ -74,8 +73,8 @@ export const REPORT_KIND_OPTIONS: ReportKindOption[] = [
     color: "#DC2626",
     lightColor: "#FEE2E2",
     baseUrgency: 45,
-    legacyCategory: "fire_emergency",
-    legacySubcategory: "fire",
+    category: "fire_emergency",
+    subcategory: "fire",
   },
   {
     value: "public_safety",
@@ -86,8 +85,8 @@ export const REPORT_KIND_OPTIONS: ReportKindOption[] = [
     color: "#BE123C",
     lightColor: "#FFE4E6",
     baseUrgency: 34,
-    legacyCategory: "security_public_order",
-    legacySubcategory: "public_disturbance",
+    category: "security_public_order",
+    subcategory: "public_disturbance",
   },
   {
     value: "medical_or_rescue",
@@ -98,8 +97,8 @@ export const REPORT_KIND_OPTIONS: ReportKindOption[] = [
     color: "#0891B2",
     lightColor: "#CFFAFE",
     baseUrgency: 46,
-    legacyCategory: "medical_rescue",
-    legacySubcategory: "medical",
+    category: "medical_rescue",
+    subcategory: "medical",
   },
   {
     value: "missing_person",
@@ -110,8 +109,8 @@ export const REPORT_KIND_OPTIONS: ReportKindOption[] = [
     color: "#7C3AED",
     lightColor: "#EDE9FE",
     baseUrgency: 38,
-    legacyCategory: "missing_lost",
-    legacySubcategory: "missing_person",
+    category: "missing_lost",
+    subcategory: "missing_person",
   },
   {
     value: "lost_item_or_vehicle",
@@ -122,8 +121,8 @@ export const REPORT_KIND_OPTIONS: ReportKindOption[] = [
     color: "#6D28D9",
     lightColor: "#EDE9FE",
     baseUrgency: 14,
-    legacyCategory: "missing_lost",
-    legacySubcategory: "missing_item",
+    category: "missing_lost",
+    subcategory: "missing_item",
   },
   {
     value: "other_incident",
@@ -134,8 +133,8 @@ export const REPORT_KIND_OPTIONS: ReportKindOption[] = [
     color: "#475569",
     lightColor: "#F1F5F9",
     baseUrgency: 20,
-    legacyCategory: "other",
-    legacySubcategory: "other_incident",
+    category: "other",
+    subcategory: "other_incident",
   },
 ];
 
@@ -201,7 +200,6 @@ export function calculateIncidentUrgency(input: {
 }): {
   score: number;
   level: IncidentUrgencyLevel;
-  severity: IncidentSeverity;
 } {
   const kindOption = getReportKindOption(input.kind);
   const baseScore = kindOption?.baseUrgency ?? 20;
@@ -214,13 +212,8 @@ export function calculateIncidentUrgency(input: {
   }, 0);
 
   const score = Math.min(100, Math.max(0, baseScore + impactScore));
-  const level = getUrgencyLevelFromScore(score);
 
-  return {
-    score,
-    level,
-    severity: level,
-  };
+  return { score, level: getUrgencyLevelFromScore(score) };
 }
 
 export function getUrgencyLevelFromScore(score: number): IncidentUrgencyLevel {
