@@ -7,6 +7,9 @@ import type { CommunityUpdateType } from "../types/incident";
 export const CLEARED_BY_LIMIT = 3;
 export const REVIEW_VOTE_MINIMUM = 5;
 
+/** Votes and condition updates need to come from this close. */
+export const NEAR_INCIDENT_METERS = 500;
+
 export const saysIncidentIsOver = (updateType: CommunityUpdateType) => {
   return updateType === "safe_now" || updateType === "not_found";
 };

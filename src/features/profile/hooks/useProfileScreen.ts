@@ -1,294 +1,107 @@
-import * as ImagePicker from "expo-image-picker";
-import { type Href, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { Alert } from "react-native";
 
 import { useAuth } from "../../../contexts/AuthContext";
+import { useIncidents } from "../../../contexts/IncidentsContext";
 import { useI18n } from "../../../i18n";
 import { uploadImageAsync } from "../../../services/cloudinaryService";
-import { subscribeToIncidents } from "../../../services/incidentService";
-import type { IncidentReport } from "../../../types/incident";
+import { confirm, showMessage } from "../../../utils/dialog";
+import { getSeverity } from "../../../utils/incidentStatus";
+import { pickPhotos } from "../../../utils/photos";
 
-const LOGIN_ROUTE = "/login" as Href;
+export const NAME_MIN_LENGTH = 3;
 
-export type ProfileStats = {
-  totalReports: number;
-  activeReports: number;
-  resolvedReports: number;
-  highSeverityReports: number;
-  points: number;
-  areas: number;
-  badges: number;
-};
-
-const getInitials = (value: string): string => {
-  return value
+const getInitials = (name: string): string => {
+  return name
     .split(" ")
-    .map((item) => item.charAt(0))
+    .map((word) => word.charAt(0))
     .join("")
     .slice(0, 2)
     .toUpperCase();
 };
 
 export const useProfileScreen = () => {
-  const router = useRouter();
   const { user, logout, updateUserProfile } = useAuth();
+  const { myIncidents } = useIncidents();
   const { t } = useI18n();
 
-  const [reports, setReports] = useState<IncidentReport[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [savingProfile, setSavingProfile] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [draftName, setDraftName] = useState("");
-  const [draftPhotoUri, setDraftPhotoUri] = useState<string | null>(null);
-
-  useEffect(() => {
-    setLoading(true);
-
-    const unsubscribeReports = subscribeToIncidents(
-      (items) => {
-        setReports(items);
-        setErrorMessage(null);
-        setLoading(false);
-      },
-      (error) => {
-        console.error("Profile reports error:", error);
-        setErrorMessage(error.message || "Could not load report data.");
-        setLoading(false);
-      }
-    );
-
-    return unsubscribeReports;
-  }, []);
-
-  const displayName = useMemo(() => {
-    return (
-      user?.displayName || user?.email?.split("@")[0] || "Community Reporter"
-    );
-  }, [user?.displayName, user?.email]);
-
-  const userEmail = user?.email || "-";
+  const displayName =
+    user?.displayName || user?.email?.split("@")[0] || t("home.defaultName");
   const photoURL = user?.photoURL ?? null;
+
+  const [saving, setSaving] = useState(false);
+  const [draftName, setDraftName] = useState(displayName);
 
   useEffect(() => {
     setDraftName(displayName);
-    setDraftPhotoUri(photoURL);
-  }, [displayName, photoURL]);
-
-  const userInitial = useMemo(() => {
-    return getInitials(displayName);
   }, [displayName]);
 
-  const userReports = useMemo(() => {
-    if (!user?.uid) {
-      return [];
-    }
-
-    return reports.filter((report) => report.reporterUid === user.uid);
-  }, [reports, user?.uid]);
-
-  const stats = useMemo<ProfileStats>(() => {
-    const totalReports = userReports.length;
-    const activeReports = userReports.filter((report) => report.status === "active")
-      .length;
-    const resolvedReports = userReports.filter(
-      (report) => report.status === "resolved"
-    ).length;
-    const highSeverityReports = userReports.filter((report) => {
-      return (report.urgencyLevel ?? report.severity) === "high";
-    }).length;
-    const areaKeys = new Set(
-      userReports.map((report) => {
-        if (report.address?.trim()) {
-          return report.address.trim().split(",").slice(-2).join(",").trim();
-        }
-
-        return `${report.latitude.toFixed(1)},${report.longitude.toFixed(1)}`;
-      })
-    );
-    const points =
-      totalReports * 35 + resolvedReports * 45 + highSeverityReports * 20;
-
+  const stats = useMemo(() => {
     return {
-      totalReports,
-      activeReports,
-      resolvedReports,
-      highSeverityReports,
-      points,
-      areas: areaKeys.size,
-      badges: [
-        totalReports > 0,
-        resolvedReports > 0,
-        highSeverityReports > 0,
-        areaKeys.size >= 3,
-      ].filter(Boolean).length,
+      total: myIncidents.length,
+      active: myIncidents.filter((item) => item.status === "active").length,
+      resolved: myIncidents.filter((item) => item.status === "resolved").length,
+      urgent: myIncidents.filter((item) => getSeverity(item) === "high").length,
     };
-  }, [userReports]);
+  }, [myIncidents]);
 
-  const handleLogout = () => {
-    Alert.alert(
-      t("profile.hook.logout.title"),
-      t("profile.hook.logout.message"),
-      [
-        {
-          text: t("common.cancel"),
-          style: "cancel",
-        },
-        {
-          text: t("profile.action.logout"),
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await logout();
-              router.replace(LOGIN_ROUTE);
-            } catch (error) {
-              console.error("Logout error:", error);
-              Alert.alert(
-                t("profile.hook.logout.error.title"),
-                t("profile.hook.logout.error.message")
-              );
-            }
-          },
-        },
-      ]
-    );
-  };
-
-  const pickProfilePhoto = async () => {
-    if (savingProfile) {
-      return;
-    }
-
+  const save = async (changes: { displayName?: string; photoURL?: string }) => {
     try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-
-      if (!permission.granted) {
-        Alert.alert(
-          t("profile.hook.photo.permission.title"),
-          t("profile.hook.photo.permission.message")
-        );
-        return;
-      }
-
-      const result = await ImagePicker.launchImageLibraryAsync({
-        allowsEditing: true,
-        aspect: [1, 1],
-        quality: 0.75,
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      });
-
-      if (result.canceled) {
-        return;
-      }
-
-      const assetUri = result.assets?.[0]?.uri;
-
-      if (!assetUri) {
-        Alert.alert(
-          t("profile.hook.photo.invalid.title"),
-          t("profile.hook.photo.invalid.message")
-        );
-        return;
-      }
-
-      setSavingProfile(true);
-      setDraftPhotoUri(assetUri);
-
-      const nextPhotoURL = await uploadImageAsync(assetUri, "profile-images");
-
-      await updateUserProfile({
-        displayName,
-        photoURL: nextPhotoURL,
-      });
-
-      setDraftPhotoUri(nextPhotoURL);
-      Alert.alert(
-        t("profile.hook.photo.success.title"),
-        t("profile.hook.photo.success.message")
-      );
-    } catch (error) {
-      setDraftPhotoUri(photoURL);
-      Alert.alert(
-        t("profile.hook.photo.error.title"),
-        error instanceof Error
-          ? error.message
-          : t("profile.hook.photo.error.message")
-      );
-    } finally {
-      setSavingProfile(false);
-    }
-  };
-
-  const saveProfile = async () => {
-    const cleanName = draftName.trim();
-
-    if (!user) {
-      Alert.alert(
-        t("profile.hook.save.noLogin.title"),
-        t("profile.hook.save.noLogin.message")
-      );
-      return;
-    }
-
-    if (cleanName.length < 2) {
-      Alert.alert(
-        t("profile.alert.nameTooShort.title"),
-        t("profile.alert.nameTooShort.message")
-      );
-      return;
-    }
-
-    try {
-      setSavingProfile(true);
-
-      const shouldUploadPhoto =
-        draftPhotoUri &&
-        draftPhotoUri !== photoURL &&
-        !draftPhotoUri.startsWith("http");
-
-      const nextPhotoURL = shouldUploadPhoto
-        ? await uploadImageAsync(draftPhotoUri, "profile-images")
-        : draftPhotoUri;
-
-      await updateUserProfile({
-        displayName: cleanName,
-        photoURL: nextPhotoURL,
-      });
-
-      setDraftPhotoUri(nextPhotoURL);
-      Alert.alert(
-        t("profile.hook.save.success.title"),
-        t("profile.hook.save.success.message")
-      );
+      setSaving(true);
+      await updateUserProfile(changes);
+      return true;
     } catch (error) {
       console.error("Update profile error:", error);
-      Alert.alert(
-        t("profile.hook.save.error.title"),
-        error instanceof Error
-          ? error.message
-          : t("profile.hook.save.error.message")
-      );
+      showMessage(t("action.failed.title"), t("action.failed.message"));
+      return false;
     } finally {
-      setSavingProfile(false);
+      setSaving(false);
+    }
+  };
+
+  const changePhoto = async () => {
+    const [uri] = await pickPhotos(t);
+
+    if (!uri) {
+      return;
+    }
+
+    try {
+      setSaving(true);
+      await save({ photoURL: await uploadImageAsync(uri, "profile-images") });
+    } catch (error) {
+      console.error("Profile photo error:", error);
+      showMessage(t("photo.failed.title"), t("photo.failed.message"));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const confirmLogout = async () => {
+    const confirmed = await confirm({
+      title: t("profile.logout.title"),
+      message: t("profile.logout.message"),
+      confirmLabel: t("profile.action.logout"),
+      cancelLabel: t("common.cancel"),
+      destructive: true,
+    });
+
+    if (confirmed) {
+      // The tabs send people without a login back to the login screen.
+      await logout();
     }
   };
 
   return {
-    loading,
-    savingProfile,
-    errorMessage,
+    saving,
     displayName,
-    userEmail,
-    userInitial,
+    initials: getInitials(displayName),
+    email: user?.email ?? "-",
     photoURL,
     draftName,
     setDraftName,
-    draftPhotoUri,
-    reports,
-    userReports,
     stats,
-    pickProfilePhoto,
-    saveProfile,
-    handleLogout,
+    saveName: () => save({ displayName: draftName.trim() }),
+    changePhoto,
+    confirmLogout,
   };
 };

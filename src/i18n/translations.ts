@@ -10,6 +10,13 @@ export type {
 
 export const DEFAULT_LANGUAGE: LanguageCode = "en";
 
+/** Used until someone picks a language: Indonesian on an Indonesian phone. */
+export const getDeviceLanguage = (): LanguageCode => {
+  const { locale } = Intl.DateTimeFormat().resolvedOptions();
+
+  return /^(id|in)\b/.test(locale) ? "id" : DEFAULT_LANGUAGE;
+};
+
 export const LANGUAGE_OPTIONS: {
   code: LanguageCode;
   label: string;

@@ -41,14 +41,6 @@ export type IncidentSubcategory =
   | "missing_vehicle"
   | "other_incident";
 
-/**
- * Legacy alias.
- *
- * Do not use this for new flows.
- * Kept temporarily so older data and older components do not crash.
- */
-export type IncidentType = IncidentSubcategory;
-
 export type IncidentStatus = "active" | "resolved";
 
 export type IncidentSeverity = "low" | "medium" | "high";
@@ -99,11 +91,6 @@ export type IncidentConditionStatus =
   | "not_found";
 
 export type ModerationStatus = "visible" | "under_review" | "hidden";
-
-export type TrustStatus =
-  | "unverified"
-  | "community_confirmed"
-  | "questioned";
 
 export type CommunityUpdateType =
   | "still_happening"
@@ -172,7 +159,6 @@ export type IncidentReport = {
   id: string;
   category: IncidentCategory;
   subcategory?: IncidentSubcategory | null;
-  type?: IncidentType | null;
   domain?: IncidentDomain | null;
   kind?: IncidentKind | null;
   impactAnswers?: IncidentImpactAnswers;
@@ -191,8 +177,7 @@ export type IncidentReport = {
   reporterUid?: string | null;
   locationAccuracyMeters?: number | null;
   locationSource?: ReportLocationSource | null;
-  reportedFromLatitude?: number | null;
-  reportedFromLongitude?: number | null;
+  reporterDistanceMeters?: number | null;
   verificationStatus?: VerificationStatus;
   verificationCount?: number;
   disputeCount?: number;
@@ -203,7 +188,6 @@ export type IncidentReport = {
   accurateCount?: number;
   inaccurateCount?: number;
   latestAccuracyVoteAt?: Date;
-  trustStatus?: TrustStatus;
   moderationStatus?: ModerationStatus;
   moderationReason?: string | null;
   moderatedBy?: string | null;
@@ -229,8 +213,7 @@ export type IncidentVerification = {
   conditionStatus: IncidentConditionStatus;
   note: string;
   imageUri: string;
-  latitude: number;
-  longitude: number;
+  distanceFromIncidentMeters: number | null;
   userName?: string | null;
   actorKey: string;
   createdAt?: Date;
@@ -260,7 +243,6 @@ export type IncidentContentReport = {
   status: IncidentContentReportStatus;
   actorKey: string;
   userName?: string | null;
-  userEmail?: string | null;
   reviewedBy?: string | null;
   reviewedAt?: Date;
   createdAt?: Date;
@@ -268,27 +250,23 @@ export type IncidentContentReport = {
 
 export type CreateIncidentPayload = {
   category: IncidentCategory;
-  subcategory?: IncidentSubcategory | null;
-  type?: IncidentType | null;
-  domain?: IncidentDomain | null;
-  kind?: IncidentKind | null;
-  impactAnswers?: IncidentImpactAnswers;
-  urgencyScore?: number;
-  urgencyLevel?: IncidentUrgencyLevel;
+  subcategory: IncidentSubcategory;
+  domain: IncidentDomain;
+  kind: IncidentKind;
+  impactAnswers: IncidentImpactAnswers;
+  urgencyScore: number;
+  urgencyLevel: IncidentUrgencyLevel;
+  severity: IncidentSeverity;
   title: string;
   description: string;
+  imageUris: string[];
   latitude: number;
   longitude: number;
-  severity: IncidentSeverity;
-  imageUri: string;
-  imageUris?: string[];
-  address?: string | null;
-  reportedBy?: string | null;
-  reporterUid?: string | null;
-  locationAccuracyMeters?: number | null;
-  locationSource?: ReportLocationSource;
-  reportedFromLatitude?: number | null;
-  reportedFromLongitude?: number | null;
+  locationSource: ReportLocationSource;
+  locationAccuracyMeters: number | null;
+  reporterDistanceMeters: number | null;
+  reportedBy: string | null;
+  reporterUid: string;
 };
 
 export type CreateIncidentVerificationPayload = {
@@ -297,8 +275,7 @@ export type CreateIncidentVerificationPayload = {
   conditionStatus: IncidentConditionStatus;
   note: string;
   imageUri: string;
-  latitude: number;
-  longitude: number;
+  distanceFromIncidentMeters: number | null;
   userName?: string | null;
   actorKey: string;
 };
@@ -322,7 +299,6 @@ export type CreateIncidentContentReportPayload = {
   note?: string | null;
   actorKey: string;
   userName?: string | null;
-  userEmail?: string | null;
 };
 
 export type ResolveIncidentPayload = {
@@ -331,26 +307,4 @@ export type ResolveIncidentPayload = {
   resolutionNote: string;
   resolvedBy?: string | null;
   resolvedByActorKey: string;
-};
-
-export type SOSLog = {
-  id: string;
-  latitude: number;
-  longitude: number;
-  nearestIncidentId?: string | null;
-  nearestIncidentDistance?: number | null;
-  userId?: string | null;
-  userName?: string | null;
-  userEmail?: string | null;
-  createdAt?: Date;
-};
-
-export type CreateSOSLogPayload = {
-  latitude: number;
-  longitude: number;
-  nearestIncidentId?: string | null;
-  nearestIncidentDistance?: number | null;
-  userId: string;
-  userName?: string | null;
-  userEmail?: string | null;
 };

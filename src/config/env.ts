@@ -75,3 +75,8 @@ export const googleAuthClientIds = {
   android: readOptionalEnv(process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID),
   ios: readOptionalEnv(process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID),
 };
+
+/** Set to "127.0.0.1" to use the local emulators instead of Firebase. */
+export const firebaseEmulatorHost = readOptionalEnv(
+  process.env.EXPO_PUBLIC_FIREBASE_EMULATOR_HOST
+);

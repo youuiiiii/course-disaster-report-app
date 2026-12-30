@@ -1,5 +1,13 @@
 import { ReactNode } from "react";
-import { Pressable, StyleProp, StyleSheet, View, ViewStyle } from "react-native";
+import {
+  AccessibilityRole,
+  AccessibilityState,
+  Pressable,
+  StyleProp,
+  StyleSheet,
+  View,
+  ViewStyle,
+} from "react-native";
 
 import { colors } from "../../theme/colors";
 import { radius, shadow, spacing } from "../../theme/layout";
@@ -10,19 +18,18 @@ type AppCardProps = {
   variant?: "default" | "muted" | "outlined";
   padding?: "none" | "sm" | "md" | "lg";
   style?: StyleProp<ViewStyle>;
+  accessibilityRole?: AccessibilityRole;
+  accessibilityState?: AccessibilityState;
 };
 
-/**
- * Dispatch Terminal Design System — Card Component
- *
- * Hard borders, flat styling.
- */
 export default function AppCard({
   children,
   onPress,
   variant = "default",
   padding = "md",
   style,
+  accessibilityRole = "button",
+  accessibilityState,
 }: AppCardProps) {
   const cardStyle = [
     styles.base,
@@ -36,6 +43,8 @@ export default function AppCard({
     return (
       <Pressable
         onPress={onPress}
+        accessibilityRole={accessibilityRole}
+        accessibilityState={accessibilityState}
         style={({ pressed }) => [cardStyle, pressed && styles.pressed]}
       >
         {children}

@@ -36,6 +36,8 @@ export default function IncidentKindSelector({
               key={item.value}
               disabled={disabled}
               onPress={() => onSelectKind(item.value)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: active }}
               style={({ pressed }) => [
                 styles.card,
                 active && {
@@ -65,7 +67,7 @@ export default function IncidentKindSelector({
               <Text
                 style={[
                   styles.label,
-                  active && { color: item.color },
+                  active && { color: colors.text },
                 ]}
                 numberOfLines={2}
               >

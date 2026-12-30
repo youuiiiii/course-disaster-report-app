@@ -28,13 +28,10 @@ type AppButtonProps = {
   fullWidth?: boolean;
   style?: StyleProp<ViewStyle>;
   textStyle?: StyleProp<TextStyle>;
+  /** Needed when the button only shows an icon. */
+  accessibilityLabel?: string;
 };
 
-/**
- * Dispatch Terminal Design System — Button
- *
- * Sharp, high-contrast, operational.
- */
 export default function AppButton({
   title,
   onPress,
@@ -47,6 +44,7 @@ export default function AppButton({
   fullWidth = false,
   style,
   textStyle,
+  accessibilityLabel,
 }: AppButtonProps) {
   const isDisabled = disabled || loading;
 
@@ -54,6 +52,9 @@ export default function AppButton({
     <Pressable
       onPress={onPress}
       disabled={isDisabled}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? title}
+      accessibilityState={{ disabled: isDisabled, busy: loading }}
       style={({ pressed }) => [
         styles.base,
         sizeStyles[size].container,
@@ -72,17 +73,19 @@ export default function AppButton({
       ) : (
         <View style={styles.content}>
           {leftIcon}
-          <Text
-            style={[
-              styles.text,
-              sizeStyles[size].text,
-              variantStyles[variant].text,
-              textStyle,
-            ]}
-            numberOfLines={1}
-          >
-            {title.toUpperCase()}
-          </Text>
+          {title ? (
+            <Text
+              style={[
+                styles.text,
+                sizeStyles[size].text,
+                variantStyles[variant].text,
+                textStyle,
+              ]}
+              numberOfLines={1}
+            >
+              {title}
+            </Text>
+          ) : null}
           {rightIcon}
         </View>
       )}
@@ -189,7 +192,7 @@ const styles = StyleSheet.create({
   },
   text: {
     fontWeight: "900",                        // Extremely bold
-    letterSpacing: 1,
+    letterSpacing: 0.3,
   },
   pressed: {
     opacity: 0.8,

@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { type Href, useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Image,
   Pressable,
@@ -12,27 +12,19 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import IncidentThreadModal from "../../components/IncidentThreadModal";
-import ResolveIncidentModal from "../../components/ResolveIncidentModal";
-import VerifyIncidentModal from "../../components/VerifyIncidentModal";
+import IncidentCard from "../../components/IncidentCard";
+import IncidentListNotice from "../../components/IncidentListNotice";
 import LoadingState from "../../components/ui/LoadingState";
-import StatusBadge, {
-  type StatusBadgeVariant,
-} from "../../components/ui/StatusBadge";
-import {
-  getIncidentDisplayMeta,
-  type AppIconName,
-} from "../../constants/incident";
+import type { AppIconName } from "../../constants/incident";
 import { useAuth } from "../../contexts/AuthContext";
-import { useI18n } from "../../i18n";
-import { subscribeToIncidents } from "../../services/incidentService";
-import { checkAndNotifyNearbySos } from "../../services/notifications";
-import { subscribeToSOSLogs } from "../../services/sosService";
-import SosSlideModal from "../sos/SosSlideModal";
+import { useIncidents } from "../../contexts/IncidentsContext";
+import { useI18n, type TranslationKey } from "../../i18n";
 import { colors } from "../../theme/colors";
 import { radius, shadow, spacing } from "../../theme/layout";
 import { typography } from "../../theme/typography";
 import type { IncidentReport } from "../../types/incident";
+import { getLastActivityAt } from "../../utils/incidentFreshness";
+import SosModal from "../sos/SosModal";
 
 const REPORT_ROUTE = "/(tabs)/report" as Href;
 const MAPS_ROUTE = "/(tabs)/maps" as Href;
@@ -42,7 +34,7 @@ const EARTHQUAKE_ROUTE = "/earthquake" as Href;
 const EDUCATION_ROUTE = "/education" as Href;
 
 type QuickAction = {
-  label: string;
+  label: TranslationKey;
   iconName: AppIconName;
   href: Href;
   iconColor: string;
@@ -105,129 +97,31 @@ export default function HomeScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const { t } = useI18n();
+  const { incidents, loading, offline } = useIncidents();
   const [sosVisible, setSosVisible] = useState(false);
-  const [incidents, setIncidents] = useState<IncidentReport[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(
-    null
-  );
-  const [selectedVerifyIncident, setSelectedVerifyIncident] =
-    useState<IncidentReport | null>(null);
-  const [selectedResolveIncident, setSelectedResolveIncident] =
-    useState<IncidentReport | null>(null);
-  const [isThreadModalVisible, setIsThreadModalVisible] = useState(false);
-  const [isVerifyModalVisible, setIsVerifyModalVisible] = useState(false);
-  const [isResolveModalVisible, setIsResolveModalVisible] = useState(false);
-
-  useEffect(() => {
-    setLoading(true);
-
-    const unsubscribeReports = subscribeToIncidents(
-      (items) => {
-        setIncidents(items);
-        setErrorMessage(null);
-        setLoading(false);
-      },
-      (error) => {
-        console.error("Home reports error:", error);
-        setErrorMessage(error.message || "Could not load report data.");
-        setLoading(false);
-      }
-    );
-
-    const unsubscribeSos = subscribeToSOSLogs((logs) => {
-      // Check for nearby SOS and notify if needed
-      checkAndNotifyNearbySos(logs);
-    });
-
-    return () => {
-      unsubscribeReports();
-      unsubscribeSos();
-    };
-  }, []);
 
   const dashboard = useMemo(() => {
     const today = new Date();
 
-    const todaysIncidents = incidents.filter((incident) =>
-      isSameLocalDay(incident.createdAt, today)
-    ).length;
-
-    const handled = incidents.filter(
-      (incident) => incident.status === "resolved"
-    ).length;
-
-    const activeContributorKeys = new Set(
-      incidents
-        .filter((incident) => incident.status === "active")
-        .map(getIncidentActorKey)
-        .filter(Boolean)
-    );
-
-    const recentIncidents = [...incidents]
-      .sort((first, second) => {
-        return getIncidentActivityTime(second) - getIncidentActivityTime(first);
-      })
-      .slice(0, 4);
-
-    const activeCount = incidents.filter(
-      (incident) => incident.status === "active"
-    ).length;
-
-    const highPriorityCount = incidents.filter((incident) => {
-      return (incident.urgencyLevel ?? incident.severity) === "high";
-    }).length;
-
     return {
-      todaysIncidents,
-      handled,
-      activeVolunteers: activeContributorKeys.size,
-      activeCount,
-      highPriorityCount,
-      recentIncidents,
+      today: incidents.filter((incident) =>
+        isSameLocalDay(incident.createdAt, today)
+      ).length,
+      active: incidents.filter((incident) => incident.status === "active")
+        .length,
+      resolved: incidents.filter((incident) => incident.status === "resolved")
+        .length,
+      recent: [...incidents]
+        .sort((a, b) => getActivityTime(b) - getActivityTime(a))
+        .slice(0, 4),
     };
   }, [incidents]);
 
-  const selectedIncident = useMemo(() => {
-    if (!selectedIncidentId) {
-      return null;
-    }
-
-    return incidents.find((incident) => incident.id === selectedIncidentId) ?? null;
-  }, [incidents, selectedIncidentId]);
-
-  const displayName = user?.displayName?.trim() || "Responder";
+  const displayName = user?.displayName?.trim() || t("home.defaultName");
   const initial = displayName.charAt(0).toUpperCase();
 
   const openIncident = (incident: IncidentReport) => {
-    setSelectedIncidentId(incident.id);
-    setIsThreadModalVisible(true);
-  };
-
-  const closeThreadModal = () => {
-    setIsThreadModalVisible(false);
-    setSelectedIncidentId(null);
-  };
-
-  const openVerifyModal = (incident: IncidentReport) => {
-    setSelectedVerifyIncident(incident);
-    setIsVerifyModalVisible(true);
-  };
-
-  const closeVerifyModal = () => {
-    setIsVerifyModalVisible(false);
-    setSelectedVerifyIncident(null);
-  };
-
-  const openResolveModal = (incident: IncidentReport) => {
-    setSelectedResolveIncident(incident);
-    setIsResolveModalVisible(true);
-  };
-
-  const closeResolveModal = () => {
-    setIsResolveModalVisible(false);
-    setSelectedResolveIncident(null);
+    router.push(`/incident/${incident.id}` as Href);
   };
 
   return (
@@ -239,7 +133,7 @@ export default function HomeScreen() {
           showsVerticalScrollIndicator={false}
         >
           <LinearGradient
-            colors={["#0C7186", "#11B7D2"]}
+            colors={colors.heroGradient}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.hero}
@@ -261,30 +155,17 @@ export default function HomeScreen() {
                   </Text>
                 </View>
               </View>
-
-
             </View>
 
             <View style={styles.statsRow}>
-              <DashboardStat
-                value={dashboard.todaysIncidents}
-                label={t("home.stats.todays")}
-              />
-              <DashboardStat value={dashboard.handled} label={t("home.stats.handled")} />
-              <DashboardStat
-                value={dashboard.activeVolunteers}
-                label={t("home.stats.activeVolunteers")}
-              />
+              <DashboardStat value={dashboard.today} label={t("home.stats.today")} />
+              <DashboardStat value={dashboard.active} label={t("home.stats.active")} />
+              <DashboardStat value={dashboard.resolved} label={t("home.stats.resolved")} />
             </View>
           </LinearGradient>
 
           <View style={styles.body}>
-            {errorMessage ? (
-              <View style={styles.errorBanner}>
-                <Ionicons name="warning" size={18} color={colors.dangerDark} />
-                <Text style={styles.errorText}>{errorMessage}</Text>
-              </View>
-            ) : null}
+            <IncidentListNotice />
 
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>{t("home.section.quickActions")}</Text>
@@ -293,7 +174,7 @@ export default function HomeScreen() {
                   <QuickActionButton
                     key={action.label}
                     action={action}
-                    label={t(action.label as any)}
+                    label={t(action.label)}
                     onPress={() => router.push(action.href)}
                   />
                 ))}
@@ -305,6 +186,7 @@ export default function HomeScreen() {
                 <Text style={styles.sectionTitle}>{t("home.section.recentIncidents")}</Text>
                 <Pressable
                   onPress={() => router.push(INCIDENTS_ROUTE)}
+                  accessibilityRole="button"
                   style={({ pressed }) => [
                     styles.seeAllButton,
                     pressed && styles.quickActionCardPressed,
@@ -323,22 +205,22 @@ export default function HomeScreen() {
                 <View style={styles.loadingCard}>
                   <LoadingState message={t("home.loading.dashboard")} />
                 </View>
-              ) : dashboard.recentIncidents.length > 0 ? (
+              ) : dashboard.recent.length > 0 ? (
                 <View style={styles.recentList}>
-                  {dashboard.recentIncidents.map((incident) => (
-                    <RecentIncidentCard
+                  {dashboard.recent.map((incident) => (
+                    <IncidentCard
                       key={incident.id}
                       incident={incident}
-                      onPress={() => openIncident(incident)}
+                      onPress={openIncident}
                     />
                   ))}
                 </View>
-              ) : (
+              ) : offline ? null : (
                 <View style={styles.emptyCard}>
                   <Ionicons
-                    name="checkmark-circle-outline"
+                    name="document-text-outline"
                     size={28}
-                    color={colors.success}
+                    color={colors.textMuted}
                   />
                   <View style={styles.emptyCopy}>
                     <Text style={styles.emptyTitle}>{t("home.empty.title")}</Text>
@@ -361,36 +243,16 @@ export default function HomeScreen() {
           pressed && styles.sosFabPressed,
         ]}
         accessibilityRole="button"
-        accessibilityLabel="Emergency SOS"
+        accessibilityLabel={t("sos.open")}
       >
         <View style={styles.sosFabInner}>
-          <Ionicons name="warning" size={28} color={colors.textInverse} />
+          <Ionicons name="call" size={28} color={colors.textInverse} />
         </View>
       </Pressable>
 
-      <SosSlideModal
+      <SosModal
         visible={sosVisible}
         onClose={() => setSosVisible(false)}
-      />
-
-      <IncidentThreadModal
-        visible={isThreadModalVisible}
-        incident={selectedIncident}
-        onClose={closeThreadModal}
-        onOpenVerify={openVerifyModal}
-        onOpenResolve={openResolveModal}
-      />
-
-      <VerifyIncidentModal
-        visible={isVerifyModalVisible}
-        incident={selectedVerifyIncident}
-        onClose={closeVerifyModal}
-      />
-
-      <ResolveIncidentModal
-        visible={isResolveModalVisible}
-        incident={selectedResolveIncident}
-        onClose={closeResolveModal}
       />
     </>
   );
@@ -422,6 +284,7 @@ function QuickActionButton({ action, label, onPress }: QuickActionButtonProps) {
   return (
     <Pressable
       onPress={onPress}
+      accessibilityRole="button"
       style={({ pressed }) => [
         styles.quickActionCard,
         {
@@ -437,131 +300,8 @@ function QuickActionButton({ action, label, onPress }: QuickActionButtonProps) {
   );
 }
 
-type RecentIncidentCardProps = {
-  incident: IncidentReport;
-  onPress: () => void;
-};
-
-function RecentIncidentCard({ incident, onPress }: RecentIncidentCardProps) {
-  const { t } = useI18n();
-  const meta = getIncidentDisplayMeta({
-    category: incident.category,
-    subcategory: incident.subcategory ?? incident.type,
-  });
-  const title = incident.title?.trim() || t(meta.label as any);
-  const address =
-    incident.address?.trim() ||
-    `${incident.latitude.toFixed(4)}, ${incident.longitude.toFixed(4)}`;
-  const status = getIncidentStatusDisplay(incident, t);
-  const reportCount = getIncidentSignalCount(incident);
-
-  return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.recentCard,
-        pressed && styles.recentCardPressed,
-      ]}
-    >
-      <View style={[styles.incidentIconWrap, { backgroundColor: meta.lightColor }]}>
-        <Ionicons name={meta.iconName} size={22} color={meta.color} />
-      </View>
-
-      <View style={styles.incidentContent}>
-        <View style={styles.incidentTopRow}>
-          <Text style={styles.incidentTitle} numberOfLines={1}>
-            {title}
-          </Text>
-          <StatusBadge
-            label={status.label}
-            variant={status.variant}
-            size="sm"
-            style={styles.statusBadge}
-            textStyle={styles.statusBadgeText}
-          />
-        </View>
-
-        <View style={styles.incidentMetaRow}>
-          <Ionicons name="location-outline" size={13} color={colors.textSoft} />
-          <Text style={styles.incidentMetaText} numberOfLines={1}>
-            {address}
-          </Text>
-        </View>
-
-        <View style={styles.incidentFooterRow}>
-          <View style={styles.timeRow}>
-            <Ionicons name="time-outline" size={13} color={colors.textSoft} />
-            <Text style={styles.incidentTimeText}>
-              {formatRelativeTime(incident.createdAt, t)}
-            </Text>
-          </View>
-          <Text style={styles.reportCountText}>
-            {t("home.reports.count", { count: reportCount })}
-          </Text>
-        </View>
-      </View>
-
-      <Ionicons
-        name="chevron-forward"
-        size={20}
-        color={colors.borderStrong}
-      />
-    </Pressable>
-  );
-}
-
-function getIncidentStatusDisplay(incident: IncidentReport, t: any): {
-  label: string;
-  variant: StatusBadgeVariant;
-} {
-  if (incident.status === "resolved") {
-    return {
-      label: t("status.resolved"),
-      variant: "resolved",
-    };
-  }
-
-  const urgencyLevel = incident.urgencyLevel ?? incident.severity;
-
-  if (urgencyLevel === "medium") {
-    return {
-      label: t("status.monitoring"),
-      variant: "warning",
-    };
-  }
-
-  return {
-    label: t("status.active"),
-    variant: urgencyLevel === "high" ? "active" : "info",
-  };
-}
-
-function getIncidentSignalCount(incident: IncidentReport) {
-  return (
-    1 +
-    (incident.verificationCount ?? 0) +
-    (incident.disputeCount ?? 0) +
-    (incident.replyCount ?? 0) +
-    (incident.conditionUpdateCount ?? 0)
-  );
-}
-
-function getIncidentActorKey(incident: IncidentReport) {
-  return (
-    incident.reporterUid ||
-    incident.reportedBy ||
-    null
-  );
-}
-
-function getIncidentActivityTime(incident: IncidentReport) {
-  return (
-    incident.latestActivityAt ??
-    incident.latestCommunityUpdateAt ??
-    incident.updatedAt ??
-    incident.createdAt ??
-    new Date(0)
-  ).getTime();
+function getActivityTime(incident: IncidentReport) {
+  return getLastActivityAt(incident)?.getTime() ?? 0;
 }
 
 function isSameLocalDay(date: Date | undefined, comparisonDate: Date) {
@@ -576,36 +316,10 @@ function isSameLocalDay(date: Date | undefined, comparisonDate: Date) {
   );
 }
 
-function formatRelativeTime(date: Date | undefined, t: any) {
-  if (!date) {
-    return t("common.time.unknown");
-  }
-
-  const differenceMs = Date.now() - date.getTime();
-  const differenceMinutes = Math.max(0, Math.floor(differenceMs / 60000));
-
-  if (differenceMinutes < 1) {
-    return t("common.time.justNow");
-  }
-
-  if (differenceMinutes < 60) {
-    return t("common.time.minutesAgo", { min: differenceMinutes });
-  }
-
-  const differenceHours = Math.floor(differenceMinutes / 60);
-
-  if (differenceHours < 24) {
-    return t("common.time.hoursAgo", { hour: differenceHours });
-  }
-
-  const differenceDays = Math.floor(differenceHours / 24);
-  return t("common.time.daysAgo", { day: differenceDays });
-}
-
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#0C7186",
+    backgroundColor: colors.heroGradient[0],
   },
   scroller: {
     flex: 1,
@@ -668,11 +382,6 @@ const styles = StyleSheet.create({
     color: colors.textInverse,
     marginTop: 2,
   },
-  headerActions: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
   statsRow: {
     flexDirection: "row",
     gap: spacing.md,
@@ -704,19 +413,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing["2xl"],
     gap: spacing["2xl"],
     backgroundColor: colors.background,
-  },
-  errorBanner: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: spacing.sm,
-    padding: spacing.md,
-    borderRadius: radius.lg,
-    backgroundColor: colors.dangerSoft,
-  },
-  errorText: {
-    flex: 1,
-    ...typography.caption,
-    color: colors.dangerDark,
   },
   section: {
     gap: spacing.md,
@@ -779,87 +475,6 @@ const styles = StyleSheet.create({
   recentList: {
     gap: spacing.md,
   },
-  recentCard: {
-    minHeight: 96,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    ...shadow.floating,
-    shadowOpacity: 0.06,
-    elevation: 2,
-  },
-  recentCardPressed: {
-    backgroundColor: colors.surfaceMuted,
-  },
-  incidentIconWrap: {
-    width: 42,
-    height: 42,
-    borderRadius: radius.lg,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  incidentContent: {
-    flex: 1,
-    gap: 6,
-    minWidth: 0,
-  },
-  incidentTopRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  incidentTitle: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: "900",
-    color: colors.text,
-  },
-  statusBadge: {
-    flexShrink: 0,
-  },
-  statusBadgeText: {
-    fontSize: 9,
-    textTransform: "none",
-    letterSpacing: 0,
-  },
-  incidentMetaRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  incidentMetaText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: "600",
-    color: "#28507A",
-  },
-  incidentFooterRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.md,
-  },
-  timeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    minWidth: 0,
-  },
-  incidentTimeText: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: colors.textSoft,
-  },
-  reportCountText: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: "#7684B0",
-  },
   emptyCard: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -882,9 +497,6 @@ const styles = StyleSheet.create({
     marginTop: 2,
     ...typography.caption,
     color: colors.textMuted,
-  },
-  pressed: {
-    opacity: 0.78,
   },
   sosFab: {
     position: "absolute",

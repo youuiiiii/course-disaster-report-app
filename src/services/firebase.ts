@@ -4,6 +4,7 @@ import { getAuth, getReactNativePersistence, initializeAuth } from "firebase/aut
 import { getFirestore } from "firebase/firestore";
 
 import { firebaseConfig } from "../config/env";
+import { connectEmulators } from "./firebaseEmulator";
 
 export const app =
   getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
@@ -23,3 +24,5 @@ export const auth = (() => {
 })();
 
 export const db = getFirestore(app);
+
+connectEmulators(auth, db);

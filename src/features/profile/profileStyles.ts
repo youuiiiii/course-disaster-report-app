@@ -5,15 +5,12 @@ import { radius, shadow, spacing } from "../../theme/layout";
 import { typography } from "../../theme/typography";
 
 export const profileStyles = StyleSheet.create({
-  loadingContainer: {
-    justifyContent: "center",
-  },
   content: {
     paddingBottom: spacing["3xl"],
     backgroundColor: colors.background,
   },
   hero: {
-    minHeight: 242,
+    minHeight: 220,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: spacing.xl,
@@ -112,22 +109,6 @@ export const profileStyles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     gap: spacing.lg,
   },
-  errorCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    backgroundColor: colors.dangerSoft,
-    borderColor: colors.danger,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: spacing.md,
-  },
-  errorText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: "600",
-    color: colors.dangerDark,
-  },
   section: {
     gap: spacing.sm,
   },
@@ -160,116 +141,9 @@ export const profileStyles = StyleSheet.create({
     color: colors.text,
   },
   statLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "700",
     color: colors.textSoft,
-  },
-  statDivider: {
-    position: "absolute",
-    right: 0,
-    top: 12,
-    bottom: 12,
-    width: 1,
-    backgroundColor: colors.border,
-  },
-  accountRow: {
-    minHeight: 68,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  accountIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: radius.full,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.primarySoft,
-  },
-  accountText: {
-    flex: 1,
-    minWidth: 0,
-  },
-  accountLabel: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: colors.textSoft,
-  },
-  accountValue: {
-    marginTop: 2,
-    fontSize: 14,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  accountNameInput: {
-    minHeight: 42,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceMuted,
-    paddingHorizontal: spacing.md,
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  editNameButton: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.full,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.surfaceMuted,
-  },
-  inlineActions: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-  },
-  inlineActionButton: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.full,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  btnSuccess: {
-    backgroundColor: colors.success,
-  },
-  btnDanger: {
-    backgroundColor: colors.danger,
-  },
-  badgeGrid: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    gap: spacing.sm,
-  },
-  badgeItem: {
-    flex: 1,
-    alignItems: "center",
-    gap: 6,
-  },
-  badgeItemMuted: {
-    opacity: 0.52,
-  },
-  badgeIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: "rgba(14,165,233,0.16)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  badgeLabel: {
-    fontSize: 9.5,
-    lineHeight: 13,
-    fontWeight: "700",
-    color: colors.textMuted,
-    textAlign: "center",
   },
   settingsCard: {
     backgroundColor: colors.surface,
@@ -319,7 +193,7 @@ export const profileStyles = StyleSheet.create({
     marginTop: 2,
     fontSize: 11,
     fontWeight: "700",
-    color: "#7684B0",
+    color: colors.textSoft,
   },
   languageSwitch: {
     flexDirection: "row",
@@ -331,8 +205,8 @@ export const profileStyles = StyleSheet.create({
     padding: 3,
   },
   languageOption: {
-    minWidth: 34,
-    minHeight: 28,
+    minWidth: 40,
+    minHeight: 32,
     borderRadius: radius.full,
     alignItems: "center",
     justifyContent: "center",
@@ -348,22 +222,6 @@ export const profileStyles = StyleSheet.create({
   },
   languageOptionTextActive: {
     color: colors.textInverse,
-  },
-  logoutButton: {
-    minHeight: 48,
-    borderRadius: radius.lg,
-    backgroundColor: colors.dangerSoft,
-    borderWidth: 1,
-    borderColor: "rgba(239,68,68,0.24)",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.sm,
-  },
-  logoutButtonText: {
-    fontSize: 14,
-    fontWeight: "900",
-    color: colors.danger,
   },
   inlineActionPressed: {
     opacity: 0.82,
@@ -385,14 +243,6 @@ export const profileStyles = StyleSheet.create({
     gap: spacing.md,
     ...shadow.md,
   },
-  modalIconWrap: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: colors.dangerSoft,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   modalTitle: {
     fontSize: 20,
     fontWeight: "800",
@@ -403,7 +253,6 @@ export const profileStyles = StyleSheet.create({
     ...typography.body,
     color: colors.textMuted,
     textAlign: "center",
-    marginBottom: spacing.md,
   },
   nameInput: {
     width: "100%",
@@ -422,12 +271,10 @@ export const profileStyles = StyleSheet.create({
     gap: spacing.md,
     width: "100%",
   },
-  modalBtnCancel: {
+  modalButton: {
     flex: 1,
-    height: 48,
   },
-  modalBtnLogout: {
-    flex: 1,
-    height: 48,
+  dangerText: {
+    color: colors.dangerDark,
   },
 });

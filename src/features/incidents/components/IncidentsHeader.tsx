@@ -9,6 +9,8 @@ import {
   View,
 } from "react-native";
 
+import { useI18n } from "../../../i18n";
+import { MAX_LISTED_REPORTS } from "../../../services/incidentService";
 import { colors } from "../../../theme/colors";
 import { radius, spacing } from "../../../theme/layout";
 import { typography } from "../../../theme/typography";
@@ -16,11 +18,9 @@ import {
   INCIDENT_FILTER_OPTIONS,
   type IncidentFilter,
   type IncidentSortMode,
-  type IncidentsSummary,
 } from "../hooks/useIncidentsScreen";
 
 type IncidentsHeaderProps = {
-  summary: IncidentsSummary;
   searchQuery: string;
   selectedFilter: IncidentFilter;
   sortMode: IncidentSortMode;
@@ -31,7 +31,6 @@ type IncidentsHeaderProps = {
 };
 
 export default function IncidentsHeader({
-  summary,
   searchQuery,
   selectedFilter,
   sortMode,
@@ -40,26 +39,28 @@ export default function IncidentsHeader({
   onFilterChange,
   onToggleSort,
 }: IncidentsHeaderProps) {
+  const { t } = useI18n();
+
   return (
     <View style={styles.container}>
       <LinearGradient
-        colors={[colors.primaryDark, "#0FB8D0"]}
+        colors={colors.heroGradient}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.hero}
       >
         <View style={styles.titleRow}>
           <View style={styles.titleBlock}>
-            <Text style={styles.title}>Incident List</Text>
+            <Text style={styles.title}>{t("incidents.title")}</Text>
             <Text style={styles.subtitle}>
-              {summary.total} incidents recorded today
+              {t("incidents.subtitle", { max: MAX_LISTED_REPORTS })}
             </Text>
           </View>
 
           <Pressable
             onPress={onToggleSort}
             accessibilityRole="button"
-            accessibilityLabel="Change incident sort"
+            accessibilityLabel={t("incidents.sort.change")}
             style={({ pressed }) => [
               styles.sortButton,
               pressed && styles.sortButtonPressed,
@@ -74,12 +75,18 @@ export default function IncidentsHeader({
           <TextInput
             value={searchQuery}
             onChangeText={onSearchChange}
-            placeholder="Search incident or location..."
+            placeholder={t("incidents.search")}
+            accessibilityLabel={t("incidents.search")}
             placeholderTextColor={colors.textSoft}
             style={styles.searchInput}
           />
           {searchQuery.length > 0 ? (
-            <Pressable onPress={() => onSearchChange("")}>
+            <Pressable
+              onPress={() => onSearchChange("")}
+              accessibilityRole="button"
+              accessibilityLabel={t("incidents.search.clear")}
+              hitSlop={12}
+            >
               <Ionicons name="close-circle" size={18} color={colors.textSoft} />
             </Pressable>
           ) : null}
@@ -99,6 +106,8 @@ export default function IncidentsHeader({
               <Pressable
                 key={filter.value}
                 onPress={() => onFilterChange(filter.value)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
                 style={({ pressed }) => [
                   styles.filterChip,
                   active && styles.filterChipActive,
@@ -111,7 +120,7 @@ export default function IncidentsHeader({
                     active && styles.filterChipTextActive,
                   ]}
                 >
-                  {filter.label}
+                  {t(filter.label)}
                 </Text>
               </Pressable>
             );
@@ -120,12 +129,9 @@ export default function IncidentsHeader({
 
         <View style={styles.sortMetaRow}>
           <Text style={styles.sortMetaText}>
-            Sorted by:{" "}
-            <Text style={styles.sortMetaStrong}>
-              {sortMode === "latest" ? "Latest" : "Severity"}
-            </Text>
+            {t(`incidents.sort.${sortMode}`)}
           </Text>
-          <Text style={styles.sortMetaText}>{resultCount} results</Text>
+          <Text style={styles.sortMetaText}>{t("incidents.results", { count: resultCount })}</Text>
         </View>
       </View>
     </View>
@@ -138,7 +144,7 @@ const styles = StyleSheet.create({
   },
   hero: {
     paddingHorizontal: spacing.xl,
-    paddingTop: spacing["3xl"],
+    paddingTop: spacing.lg,
     paddingBottom: spacing.xl,
     gap: spacing.lg,
   },
@@ -237,10 +243,6 @@ const styles = StyleSheet.create({
   sortMetaText: {
     fontSize: 11,
     fontWeight: "600",
-    color: "#8090B5",
-  },
-  sortMetaStrong: {
-    color: colors.text,
-    fontWeight: "900",
+    color: colors.textSoft,
   },
 });

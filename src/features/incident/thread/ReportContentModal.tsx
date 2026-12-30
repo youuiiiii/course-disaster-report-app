@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -11,80 +12,81 @@ import {
 } from "react-native";
 
 import AppButton from "../../../components/ui/AppButton";
+import Notice from "../../../components/ui/Notice";
+import { useAuth } from "../../../contexts/AuthContext";
+import { useI18n } from "../../../i18n";
+import { createIncidentContentReport } from "../../../services/incidentService";
 import { colors } from "../../../theme/colors";
 import { radius, shadow, spacing } from "../../../theme/layout";
 import { typography } from "../../../theme/typography";
 import type { IncidentContentReportReason } from "../../../types/incident";
-import { useI18n } from "../../../i18n";
+import { showMessage } from "../../../utils/dialog";
+import { getReasonIcon } from "../../moderation/moderationLabels";
 
-type ReportReasonOption = {
-  value: IncidentContentReportReason;
-  label: string;
-  description: string;
-  iconName: keyof typeof Ionicons.glyphMap;
-};
-
-const REASON_OPTIONS: ReportReasonOption[] = [
-  {
-    value: "false_information",
-    label: "incident.report.reason.falseInfo",
-    description: "incident.report.reason.falseInfoDesc",
-    iconName: "alert-circle-outline",
-  },
-  {
-    value: "harmful_content",
-    label: "incident.report.reason.harmful",
-    description: "incident.report.reason.harmfulDesc",
-    iconName: "warning-outline",
-  },
-  {
-    value: "spam",
-    label: "incident.report.reason.spam",
-    description: "incident.report.reason.spamDesc",
-    iconName: "ban-outline",
-  },
-  {
-    value: "privacy_issue",
-    label: "incident.report.reason.privacy",
-    description: "incident.report.reason.privacyDesc",
-    iconName: "lock-closed-outline",
-  },
-  {
-    value: "inappropriate_image",
-    label: "incident.report.reason.image",
-    description: "incident.report.reason.imageDesc",
-    iconName: "image-outline",
-  },
-  {
-    value: "other",
-    label: "incident.report.reason.other",
-    description: "incident.report.reason.otherDesc",
-    iconName: "ellipsis-horizontal-circle-outline",
-  },
+const REASONS: IncidentContentReportReason[] = [
+  "false_information",
+  "harmful_content",
+  "spam",
+  "privacy_issue",
+  "inappropriate_image",
+  "other",
 ];
 
 type ReportContentModalProps = {
   visible: boolean;
-  selectedReason: IncidentContentReportReason | null;
-  note: string;
-  submitting: boolean;
-  onSelectReason: (reason: IncidentContentReportReason) => void;
-  onChangeNote: (value: string) => void;
-  onSubmit: () => void;
+  reportId: string;
   onClose: () => void;
 };
 
 export default function ReportContentModal({
   visible,
-  selectedReason,
-  note,
-  submitting,
-  onSelectReason,
-  onChangeNote,
-  onSubmit,
+  reportId,
   onClose,
 }: ReportContentModalProps) {
   const { t } = useI18n();
+  const { user } = useAuth();
+  const [selectedReason, setSelectedReason] =
+    useState<IncidentContentReportReason | null>(null);
+  const [note, setNote] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (visible) {
+      setSelectedReason(null);
+      setNote("");
+      setFailed(false);
+    }
+  }, [visible]);
+
+  const submit = async () => {
+    if (!user || !selectedReason) {
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+      setFailed(false);
+
+      await createIncidentContentReport({
+        targetType: "incident_report",
+        targetId: reportId,
+        reportId,
+        reason: selectedReason,
+        note,
+        actorKey: user.uid,
+        userName: user.displayName,
+      });
+
+      onClose();
+      showMessage(t("incident.report.sent.title"), t("incident.report.sent.message"));
+    } catch (error) {
+      console.error("Content report error:", error);
+      setFailed(true);
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <Modal
@@ -99,6 +101,7 @@ export default function ReportContentModal({
           style={styles.backdropPressArea}
           disabled={submitting}
           onPress={onClose}
+          accessible={false}
         />
 
         <KeyboardAvoidingView
@@ -117,6 +120,8 @@ export default function ReportContentModal({
               <Pressable
                 disabled={submitting}
                 onPress={onClose}
+                accessibilityRole="button"
+                accessibilityLabel={t("common.close")}
                 style={({ pressed }) => [
                   styles.closeButton,
                   pressed && styles.closePressed,
@@ -127,14 +132,16 @@ export default function ReportContentModal({
             </View>
 
             <View style={styles.reasonList}>
-              {REASON_OPTIONS.map((item) => {
-                const active = selectedReason === item.value;
+              {REASONS.map((reason) => {
+                const active = selectedReason === reason;
 
                 return (
                   <Pressable
-                    key={item.value}
+                    key={reason}
                     disabled={submitting}
-                    onPress={() => onSelectReason(item.value)}
+                    onPress={() => setSelectedReason(reason)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: active }}
                     style={({ pressed }) => [
                       styles.reasonRow,
                       active && styles.reasonRowActive,
@@ -148,16 +155,16 @@ export default function ReportContentModal({
                       ]}
                     >
                       <Ionicons
-                        name={item.iconName}
+                        name={getReasonIcon(reason)}
                         size={19}
                         color={active ? colors.textInverse : colors.textMuted}
                       />
                     </View>
 
                     <View style={styles.reasonText}>
-                      <Text style={styles.reasonLabel}>{t(item.label as any)}</Text>
+                      <Text style={styles.reasonLabel}>{t(`contentReason.${reason}.label`)}</Text>
                       <Text style={styles.reasonDescription}>
-                        {t(item.description as any)}
+                        {t(`contentReason.${reason}.description`)}
                       </Text>
                     </View>
 
@@ -173,7 +180,8 @@ export default function ReportContentModal({
 
             <TextInput
               value={note}
-              onChangeText={onChangeNote}
+              onChangeText={setNote}
+              accessibilityLabel={t("incident.report.notePlaceholder")}
               editable={!submitting}
               placeholder={t("incident.report.notePlaceholder")}
               placeholderTextColor={colors.textSoft}
@@ -181,6 +189,14 @@ export default function ReportContentModal({
               maxLength={280}
               style={styles.noteInput}
             />
+
+            {failed ? (
+              <Notice
+                iconName="warning"
+                tone="danger"
+                message={t("action.failed.message")}
+              />
+            ) : null}
 
             <View style={styles.footer}>
               <AppButton
@@ -198,7 +214,7 @@ export default function ReportContentModal({
                 size="md"
                 loading={submitting}
                 disabled={!selectedReason || submitting}
-                onPress={onSubmit}
+                onPress={submit}
                 style={styles.footerButton}
               />
             </View>

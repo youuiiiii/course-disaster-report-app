@@ -1,7 +1,7 @@
 import { StyleSheet } from "react-native";
 
 import { colors } from "../../theme/colors";
-import { radius, shadow, spacing } from "../../theme/layout";
+import { radius, spacing } from "../../theme/layout";
 import { typography } from "../../theme/typography";
 
 export const moderationStyles = StyleSheet.create({
@@ -31,21 +31,6 @@ export const moderationStyles = StyleSheet.create({
     minHeight: 120,
     justifyContent: "center",
   },
-  accessCard: {
-    alignItems: "center",
-    gap: spacing.md,
-  },
-  accessTitle: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: colors.text,
-    textAlign: "center",
-  },
-  accessDescription: {
-    ...typography.body,
-    color: colors.textMuted,
-    textAlign: "center",
-  },
   errorCard: {
     flexDirection: "row",
     alignItems: "center",
@@ -57,9 +42,6 @@ export const moderationStyles = StyleSheet.create({
     flex: 1,
     ...typography.caption,
     color: colors.primaryDark,
-  },
-  ticketList: {
-    gap: spacing.md,
   },
   ticketCard: {
     gap: spacing.md,
@@ -91,76 +73,17 @@ export const moderationStyles = StyleSheet.create({
     fontWeight: "600",
     color: colors.textMuted,
   },
-  noteBox: {
-    borderRadius: radius.xl,
-    backgroundColor: colors.surfaceMuted,
-    padding: spacing.md,
-  },
-  noteLabel: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: colors.textMuted,
-  },
   noteText: {
     marginTop: 4,
     fontSize: 13,
     lineHeight: 19,
     fontWeight: "500",
-    color: "#475569",
-  },
-  previewBox: {
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    backgroundColor: colors.surface,
-  },
-  previewLabel: {
-    fontSize: 11,
-    fontWeight: "800",
     color: colors.textMuted,
-  },
-  previewTitle: {
-    marginTop: 6,
-    fontSize: 15,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  previewDescription: {
-    marginTop: 4,
-    fontSize: 13,
-    lineHeight: 19,
-    fontWeight: "500",
-    color: "#475569",
-  },
-  previewMetaRow: {
-    marginTop: spacing.sm,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.xs,
-  },
-  previewMissing: {
-    marginTop: 6,
-    ...typography.caption,
-    color: colors.textMuted,
-  },
-  confidenceBox: {
-    marginTop: spacing.sm,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surfaceMuted,
-    padding: spacing.sm,
-    gap: 3,
   },
   confidenceLabel: {
     fontSize: 11,
     fontWeight: "900",
     color: colors.text,
-  },
-  confidenceText: {
-    fontSize: 11,
-    lineHeight: 16,
-    fontWeight: "600",
-    color: colors.textMuted,
   },
   progressBarRow: {
     flexDirection: "row",
@@ -183,6 +106,7 @@ export const moderationStyles = StyleSheet.create({
   },
   progressFill: {
     height: "100%",
+    backgroundColor: colors.primary,
     borderRadius: 3,
   },
   progressValue: {
@@ -212,8 +136,5 @@ export const moderationStyles = StyleSheet.create({
   },
   actionButton: {
     flex: 1,
-  },
-  logoutButton: {
-    ...shadow.floating,
   },
 });

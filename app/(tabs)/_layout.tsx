@@ -3,12 +3,14 @@ import { type Href, Redirect, Tabs } from "expo-router";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
 import { useAuth } from "@/contexts/AuthContext";
+import { useI18n } from "@/i18n";
 import { colors } from "@/theme/colors";
 
 const LOGIN_ROUTE = "/login" as Href;
 
 export default function TabsLayout() {
   const { user, loading } = useAuth();
+  const { t } = useI18n();
 
   if (loading) {
     return (
@@ -35,7 +37,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "Home",
+          title: t("tabs.home"),
           tabBarIcon: ({ focused, color }) => (
             <Ionicons
               name={focused ? "home" : "home-outline"}
@@ -49,7 +51,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="maps"
         options={{
-          title: "Maps",
+          title: t("tabs.map"),
           tabBarIcon: ({ focused, color }) => (
             <Ionicons
               name={focused ? "map" : "map-outline"}
@@ -63,7 +65,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="report"
         options={{
-          title: "Report",
+          title: t("tabs.report"),
           tabBarIcon: ({ focused }) => (
             <View style={styles.fabContainer}>
               <View style={[styles.fab, focused && styles.fabFocused]}>
@@ -79,7 +81,7 @@ export default function TabsLayout() {
             <Text
               style={[styles.reportLabel, focused && styles.reportLabelActive]}
             >
-              Report
+              {t("tabs.report")}
             </Text>
           ),
         }}
@@ -88,7 +90,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="activity"
         options={{
-          title: "Incident",
+          title: t("tabs.incidents"),
           tabBarIcon: ({ focused, color }) => (
             <Ionicons
               name={focused ? "warning" : "warning-outline"}
@@ -100,16 +102,9 @@ export default function TabsLayout() {
       />
 
       <Tabs.Screen
-        name="incident/[id]"
-        options={{
-          href: null,
-        }}
-      />
-
-      <Tabs.Screen
         name="profile"
         options={{
-          title: "Profile",
+          title: t("tabs.profile"),
           tabBarIcon: ({ focused, color }) => (
             <Ionicons
               name={focused ? "person" : "person-outline"}
@@ -146,7 +141,7 @@ const styles = StyleSheet.create({
   },
 
   tabBarLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "800",
     marginTop: 3,
     textTransform: "none",
@@ -162,12 +157,12 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: "#F04E4E",
+    backgroundColor: colors.danger,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 4,
     borderColor: colors.surface,
-    shadowColor: "#F04E4E",
+    shadowColor: colors.danger,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.28,
     shadowRadius: 12,
@@ -177,12 +172,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.dangerDark,
   },
   reportLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "800",
     color: colors.textSoft,
     marginTop: 12, // Tweaked to align properly without pushing it off the screen
   },
   reportLabelActive: {
-    color: colors.danger,
+    color: colors.dangerDark,
   },
 });

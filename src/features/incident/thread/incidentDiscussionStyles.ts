@@ -93,7 +93,7 @@ export const incidentDiscussionStyles = StyleSheet.create({
     marginTop: 1,
     fontSize: 11,
     fontWeight: "700",
-    color: colors.info,
+    color: colors.infoDark,
   },
   updateBadge: {
     marginTop: 2,
@@ -103,7 +103,7 @@ export const incidentDiscussionStyles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 21,
     fontWeight: "500",
-    color: "#475569",
+    color: colors.textMuted,
   },
   compactMessage: {
     fontSize: 13,

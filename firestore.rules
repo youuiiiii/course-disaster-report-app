@@ -6,6 +6,12 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Votes, photo checks and condition updates change what other people see,
+    // so they need more than a throwaway account.
+    function hasVerifiedEmail() {
+      return signedIn() && request.auth.token.get("email_verified", false) == true;
+    }
+
     // Roles come from custom claims or from user_roles/{uid}. Both can only be
     // set from the Firebase console, the Admin SDK, or by an existing admin.
     function hasAdminClaim() {
@@ -57,21 +63,32 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
     }
 
-    function isReportOwner(reportId) {
-      return signedIn()
-        && exists(/databases/$(database)/documents/reports/$(reportId))
-        && get(/databases/$(database)/documents/reports/$(reportId)).data.reporterUid == request.auth.uid;
+    function reportPath(reportId) {
+      return /databases/$(database)/documents/reports/$(reportId);
     }
 
-    function visibleReport(reportId) {
-      return exists(/databases/$(database)/documents/reports/$(reportId))
-        && get(/databases/$(database)/documents/reports/$(reportId)).data.moderationStatus == "visible";
+    function isReportOwner(reportId) {
+      return signedIn()
+        && exists(reportPath(reportId))
+        && get(reportPath(reportId)).data.get("reporterUid", null) == request.auth.uid;
+    }
+
+    // "under_review" means disputed by people nearby. Such a report stays
+    // public with a warning. Only a moderator can hide one.
+    function isPublic(report) {
+      return report.moderationStatus in ["visible", "under_review"];
+    }
+
+    function publicReport(reportId) {
+      return exists(reportPath(reportId))
+        && isPublic(get(reportPath(reportId)).data);
     }
 
     function canReadReport(reportId) {
       return signedIn()
         && (
-          visibleReport(reportId)
+          publicReport(reportId)
+          || isReportOwner(reportId)
           || isModerator()
         );
     }
@@ -90,6 +107,57 @@ service cloud.firestore {
 
     function validReportCreate() {
       return signedIn()
+        // Reports are public to every signed-in user. This list keeps emails
+        // and the reporter's own position out of them.
+        && request.resource.data.keys().hasOnly([
+          "category",
+          "subcategory",
+          "domain",
+          "kind",
+          "impactAnswers",
+          "urgencyScore",
+          "urgencyLevel",
+          "severity",
+          "title",
+          "description",
+          "imageUri",
+          "imageUris",
+          "latitude",
+          "longitude",
+          "address",
+          "locationSource",
+          "locationAccuracyMeters",
+          "reporterDistanceMeters",
+          "reportedBy",
+          "reporterUid",
+          "status",
+          "verificationStatus",
+          "verificationCount",
+          "disputeCount",
+          "evidenceCount",
+          "replyCount",
+          "accurateCount",
+          "inaccurateCount",
+          "conditionUpdateCount",
+          "verifiedBy",
+          "disputedBy",
+          "clearedBy",
+          "moderationStatus",
+          "moderationReason",
+          "moderatedBy",
+          "moderatedAt",
+          "createdAt",
+          "updatedAt",
+          "latestActivityAt",
+          "latestCommunityUpdateType",
+          "latestCommunityUpdateAt",
+          "latestAccuracyVoteAt",
+          "resolvedImageUri",
+          "resolutionNote",
+          "resolvedBy",
+          "resolvedByActorKey",
+          "resolvedAt"
+        ])
         && request.resource.data.reporterUid == request.auth.uid
         && request.resource.data.status == "active"
         && request.resource.data.moderationStatus == "visible"
@@ -107,8 +175,6 @@ service cloud.firestore {
         && request.resource.data.resolvedBy == null
         && request.resource.data.moderatedAt == null
         && request.resource.data.createdAt == request.time
-        // Reports are public to every signed-in user, so they never hold an email.
-        && request.resource.data.get("reporterEmail", null) == null
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 5
         && request.resource.data.title.size() <= 200
@@ -116,7 +182,15 @@ service cloud.firestore {
         && request.resource.data.description.size() >= 10
         && request.resource.data.description.size() <= 5000
         && request.resource.data.latitude is number
+        && request.resource.data.latitude >= -90
+        && request.resource.data.latitude <= 90
         && request.resource.data.longitude is number
+        && request.resource.data.longitude >= -180
+        && request.resource.data.longitude <= 180
+        && (
+          request.resource.data.reporterDistanceMeters == null
+          || request.resource.data.reporterDistanceMeters is number
+        )
         && request.resource.data.imageUri is string
         && request.resource.data.imageUri.size() > 0
         && request.resource.data.imageUris is list
@@ -128,7 +202,16 @@ service cloud.firestore {
     //
     // Counters live on the report so lists stay cheap to load. A client may
     // only move them together with the reply, vote or verification it writes in
-    // the same transaction, and only by what that document is worth.
+    // the same transaction, and only by what that document is worth. Old reports
+    // miss some of the counters, so a missing one counts as zero.
+
+    function count(field) {
+      return resource.data.get(field, 0);
+    }
+
+    function nextCount(field) {
+      return request.resource.data.get(field, 0);
+    }
 
     function unchanged(field, fallback) {
       return request.resource.data.get(field, fallback) == resource.data.get(field, fallback);
@@ -171,7 +254,7 @@ service cloud.firestore {
         && reply.updateType != "additional_info";
 
       return signedIn()
-        && resource.data.moderationStatus == "visible"
+        && isPublic(resource.data)
         && changedOnly([
           "replyCount",
           "latestReplyId",
@@ -188,12 +271,12 @@ service cloud.firestore {
         ])
         && !exists(path)
         && reply.actorKey == request.auth.uid
-        && request.resource.data.replyCount == resource.data.replyCount + 1
+        && nextCount("replyCount") == count("replyCount") + 1
         && (
           isConditionUpdate
             ? (
-              request.resource.data.conditionUpdateCount
-                == resource.data.get("conditionUpdateCount", 0) + 1
+              hasVerifiedEmail()
+              && nextCount("conditionUpdateCount") == count("conditionUpdateCount") + 1
               && request.resource.data.latestCommunityUpdateType == reply.updateType
               && validClearedBy(reply.updateType)
               && validCommunityStatus()
@@ -210,22 +293,21 @@ service cloud.firestore {
         );
     }
 
-    // The crowd can send a report to review, but only with 5 or more votes, a
-    // majority against it, and no earlier decision by a moderator.
+    // The crowd puts a warning on a report with 5 or more votes and a majority
+    // against it, and takes it off again the same way. Once a moderator has
+    // decided, votes no longer change it.
     function validVoteModeration() {
-      let accurate = request.resource.data.accurateCount;
-      let inaccurate = request.resource.data.inaccurateCount;
+      let total = nextCount("accurateCount") + nextCount("inaccurateCount");
+      let disputed = total >= 5 && nextCount("inaccurateCount") * 2 > total;
 
-      return (
+      return resource.data.get("moderatedAt", null) != null
+        ? (
           unchanged("moderationStatus", null)
           && unchanged("moderationReason", null)
         )
-        || (
-          request.resource.data.moderationStatus == "under_review"
-          && request.resource.data.moderationReason is string
-          && resource.data.get("moderatedAt", null) == null
-          && accurate + inaccurate >= 5
-          && inaccurate * 2 > accurate + inaccurate
+        : (
+          request.resource.data.moderationStatus == (disputed ? "under_review" : "visible")
+          && (request.resource.data.moderationReason != null) == disputed
         );
     }
 
@@ -234,8 +316,8 @@ service cloud.firestore {
       let before = exists(path) ? get(path).data.voteType : "none";
       let after = getAfter(path).data.voteType;
 
-      return signedIn()
-        && resource.data.moderationStatus == "visible"
+      return hasVerifiedEmail()
+        && isPublic(resource.data)
         && changedOnly([
           "accurateCount",
           "inaccurateCount",
@@ -245,10 +327,10 @@ service cloud.firestore {
           "moderationStatus",
           "moderationReason"
         ])
-        && request.resource.data.accurateCount == resource.data.accurateCount
+        && nextCount("accurateCount") == count("accurateCount")
           + (after == "accurate" ? 1 : 0)
           - (before == "accurate" ? 1 : 0)
-        && request.resource.data.inaccurateCount == resource.data.inaccurateCount
+        && nextCount("inaccurateCount") == count("inaccurateCount")
           + (after == "inaccurate" ? 1 : 0)
           - (before == "inaccurate" ? 1 : 0)
         && validVoteModeration();
@@ -280,8 +362,8 @@ service cloud.firestore {
       let isValid = verification.verificationType == "valid";
       let isInvalid = verification.verificationType == "invalid";
 
-      return signedIn()
-        && resource.data.moderationStatus == "visible"
+      return hasVerifiedEmail()
+        && isPublic(resource.data)
         && changedOnly([
           "verificationStatus",
           "verificationCount",
@@ -295,16 +377,14 @@ service cloud.firestore {
         ])
         && !exists(path)
         && verification.actorKey == request.auth.uid
-        && request.resource.data.evidenceCount == resource.data.evidenceCount + 1
-        && request.resource.data.verificationCount
-          == resource.data.verificationCount + (isValid ? 1 : 0)
-        && request.resource.data.disputeCount
-          == resource.data.disputeCount + (isInvalid ? 1 : 0)
+        && nextCount("evidenceCount") == count("evidenceCount") + 1
+        && nextCount("verificationCount") == count("verificationCount") + (isValid ? 1 : 0)
+        && nextCount("disputeCount") == count("disputeCount") + (isInvalid ? 1 : 0)
         && addsOnlyMe("verifiedBy", isValid)
         && addsOnlyMe("disputedBy", isInvalid)
         && request.resource.data.verificationStatus == verificationStatusFor(
-          request.resource.data.verificationCount,
-          request.resource.data.disputeCount
+          nextCount("verificationCount"),
+          nextCount("disputeCount")
         );
     }
 
@@ -367,7 +447,8 @@ service cloud.firestore {
     match /reports/{reportId} {
       allow read: if signedIn()
         && (
-          resource.data.moderationStatus == "visible"
+          isPublic(resource.data)
+          || resource.data.reporterUid == request.auth.uid
           || isModerator()
         );
 
@@ -380,17 +461,30 @@ service cloud.firestore {
         || validResolveUpdate()
         || validReopenUpdate();
 
-      allow delete: if false;
+      // Replies, votes and verifications stay behind, but without the report
+      // canReadReport() is false for everyone except moderators.
+      allow delete: if signedIn()
+        && resource.data.reporterUid == request.auth.uid;
 
       match /verifications/{verificationId} {
         allow read: if canReadReport(reportId);
 
-        allow create: if signedIn()
-          && canReadReport(reportId)
+        allow create: if hasVerifiedEmail()
+          && publicReport(reportId)
+          && getAfter(reportPath(reportId)).data.latestVerificationId == verificationId
+          && request.resource.data.keys().hasOnly([
+            "verificationType",
+            "conditionStatus",
+            "note",
+            "imageUri",
+            "distanceFromIncidentMeters",
+            "userName",
+            "actorKey",
+            "createdAt"
+          ])
           && request.resource.data.actorKey == request.auth.uid
           && request.resource.data.imageUri is string
           && request.resource.data.imageUri.size() > 0
-          && request.resource.data.get("userEmail", null) == null
           && request.resource.data.note is string
           && request.resource.data.note.size() >= 8
           && request.resource.data.note.size() <= 2000
@@ -420,7 +514,12 @@ service cloud.firestore {
           );
 
         allow create: if signedIn()
-          && canReadReport(reportId)
+          && publicReport(reportId)
+          && getAfter(reportPath(reportId)).data.latestReplyId == replyId
+          && (
+            request.resource.data.updateType == "additional_info"
+            || hasVerifiedEmail()
+          )
           && request.resource.data.actorKey == request.auth.uid
           && request.resource.data.moderationStatus == "visible"
           && request.resource.data.get("userEmail", null) == null
@@ -442,19 +541,13 @@ service cloud.firestore {
       match /accuracy_votes/{voteId} {
         allow read: if canReadReport(reportId);
 
-        allow create: if signedIn()
-          && canReadReport(reportId)
+        // The report has to move in the same transaction. Otherwise a vote
+        // could be changed without its count, and then counted twice.
+        allow create, update: if hasVerifiedEmail()
+          && publicReport(reportId)
+          && getAfter(reportPath(reportId)).data.latestAccuracyVoteAt == request.time
           && !isReportOwner(reportId)
           && voteId == request.auth.uid
-          && request.resource.data.actorKey == request.auth.uid
-          && request.resource.data.voteType in ["accurate", "inaccurate"]
-          && request.resource.data.proximityStatus == "near_incident";
-
-        allow update: if signedIn()
-          && canReadReport(reportId)
-          && !isReportOwner(reportId)
-          && voteId == request.auth.uid
-          && resource.data.actorKey == request.auth.uid
           && request.resource.data.actorKey == request.auth.uid
           && request.resource.data.voteType in ["accurate", "inaccurate"]
           && request.resource.data.proximityStatus == "near_incident";
@@ -465,6 +558,23 @@ service cloud.firestore {
 
     match /incident_content_reports/{contentReportId} {
       allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          "targetType",
+          "targetId",
+          "reportId",
+          "reason",
+          "note",
+          "actorKey",
+          "userName",
+          "status",
+          "reviewedBy",
+          "reviewedAt",
+          "createdAt"
+        ])
+        && (
+          request.resource.data.note == null
+          || request.resource.data.note.size() <= 2000
+        )
         && request.resource.data.actorKey == request.auth.uid
         && request.resource.data.status == "open"
         && request.resource.data.targetType in [
@@ -483,15 +593,6 @@ service cloud.firestore {
         && request.resource.data.status in ["reviewed", "dismissed"];
 
       allow delete: if false;
-    }
-
-    match /sos_logs/{sosLogId} {
-      allow create: if signedIn()
-        && request.resource.data.userId == request.auth.uid;
-
-      allow read: if isModerator();
-
-      allow update, delete: if false;
     }
 
     match /{document=**} {

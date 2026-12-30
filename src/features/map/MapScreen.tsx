@@ -1,24 +1,25 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { type Href, useRouter } from "expo-router";
-import { useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Platform, Pressable, Text, View } from "react-native";
 import MapView from "react-native-maps";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import FilterBar, { type MapFilterValue } from "../../components/FilterBar";
-import IncidentThreadModal from "../../components/IncidentThreadModal";
-import ResolveIncidentModal from "../../components/ResolveIncidentModal";
-import VerifyIncidentModal from "../../components/VerifyIncidentModal";
+import IncidentListNotice from "../../components/IncidentListNotice";
 import LoadingState from "../../components/ui/LoadingState";
+import Notice from "../../components/ui/Notice";
 import { googleMapsAndroidApiKey } from "../../config/env";
+import { useIncidents } from "../../contexts/IncidentsContext";
+import { useI18n } from "../../i18n";
 import { mapStyles as styles } from "../../styles/mapStyles";
 import { colors } from "../../theme/colors";
+import type { IncidentReport } from "../../types/incident";
+import { RESOLVED_COLOR, SEVERITY_COLORS } from "../../utils/incidentStatus";
 import IncidentMapMarker from "./components/IncidentMapMarker";
 import OpenStreetIncidentMap from "./components/OpenStreetIncidentMap";
-import { useMapIncidents } from "./hooks/useMapIncidents";
-import { useMapModalState } from "./hooks/useMapModalState";
-import { useStableUserLocation } from "./hooks/useStableUserLocation";
+import { useUserLocation } from "./hooks/useUserLocation";
 
 const ACTIVITY_ROUTE = "/(tabs)/activity" as Href;
 const canRenderNativeMap =
@@ -53,190 +54,166 @@ const CLEAN_MAP_STYLE = [
 export default function MapScreen() {
   const router = useRouter();
   const mapRef = useRef<MapView | null>(null);
+  const { t } = useI18n();
+  const { incidents, loading } = useIncidents();
   const [selectedFilter, setSelectedFilter] = useState<MapFilterValue>("all");
 
-  const {
-    userLocation,
-    region,
-    loadingLocation,
-    locationErrorMessage,
-    focusUserLocation,
-  } = useStableUserLocation(mapRef);
+  const { userLocation, region, locationDenied, focusUserLocation } =
+    useUserLocation(mapRef);
 
-  const {
-    reports,
-    filteredReports,
-    loadingReports,
-    reportsErrorMessage,
-  } = useMapIncidents({
-    selectedFilter,
-    userLocation,
-  });
+  const visibleIncidents = useMemo(() => {
+    return selectedFilter === "all"
+      ? incidents
+      : incidents.filter((incident) => incident.category === selectedFilter);
+  }, [incidents, selectedFilter]);
 
-  const modalState = useMapModalState({
-    reports,
-  });
-
-  const errorMessage = locationErrorMessage ?? reportsErrorMessage;
-  const activeCount = reports.filter((report) => report.status === "active").length;
-  const showLoadingOverlay = loadingLocation || loadingReports;
+  const openIncident = useCallback(
+    (incident: IncidentReport) => {
+      router.push(`/incident/${incident.id}` as Href);
+    },
+    [router]
+  );
 
   return (
-    <>
-      <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
-        <View style={styles.container}>
-          <LinearGradient
-            colors={["#0C7186", "#11B7D2"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.header}
-          >
-            <View style={styles.headerTextGroup}>
-              <Text style={styles.headerTitle}>Incident Map</Text>
-              <Text style={styles.headerSubtitle}>
-                Monitor incidents across all areas
-              </Text>
-            </View>
+    <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
+      <View style={styles.container}>
+        <LinearGradient
+          colors={colors.heroGradient}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.header}
+        >
+          <View style={styles.headerTextGroup}>
+            <Text style={styles.headerTitle}>{t("map.title")}</Text>
+            <Text style={styles.headerSubtitle}>
+              {t("map.subtitle")}
+            </Text>
+          </View>
 
+          <Pressable
+            onPress={() => setSelectedFilter("all")}
+            style={({ pressed }) => [
+              styles.filterIconButton,
+              pressed && styles.iconButtonPressed,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={t("map.filter.clear")}
+          >
+            <Ionicons name="filter-outline" size={22} color={colors.textInverse} />
+          </Pressable>
+        </LinearGradient>
+
+        <View style={styles.filterShell}>
+          <FilterBar
+            selectedFilter={selectedFilter}
+            onChange={setSelectedFilter}
+          />
+        </View>
+
+        <View style={styles.mapPanel}>
+          {canRenderNativeMap ? (
+            <MapView
+              ref={mapRef}
+              style={styles.map}
+              initialRegion={region}
+              customMapStyle={CLEAN_MAP_STYLE}
+              showsUserLocation
+              showsMyLocationButton={false}
+              showsCompass={false}
+              showsScale={false}
+              toolbarEnabled={false}
+            >
+              {visibleIncidents.map((incident) => (
+                <IncidentMapMarker
+                  key={incident.id}
+                  incident={incident}
+                  onPress={openIncident}
+                />
+              ))}
+            </MapView>
+          ) : (
+            <OpenStreetIncidentMap
+              incidents={visibleIncidents}
+              userLocation={userLocation}
+              onIncidentPress={openIncident}
+            />
+          )}
+
+          {loading ? (
+            <View style={styles.loadingOverlay}>
+              <LoadingState message={t("incidents.loading")} />
+            </View>
+          ) : null}
+
+          <View style={styles.notices} pointerEvents="none">
+            <IncidentListNotice />
+            {locationDenied ? (
+              <Notice
+                iconName="location-outline"
+                tone="neutral"
+                message={t("map.noLocation")}
+              />
+            ) : null}
+          </View>
+
+          <View style={styles.mapActions}>
             <Pressable
-              onPress={() => setSelectedFilter("all")}
+              onPress={() => {
+                if (canRenderNativeMap) {
+                  focusUserLocation();
+                  return;
+                }
+
+                router.push(ACTIVITY_ROUTE);
+              }}
               style={({ pressed }) => [
-                styles.filterIconButton,
+                styles.roundActionButton,
                 pressed && styles.iconButtonPressed,
               ]}
               accessibilityRole="button"
-              accessibilityLabel="Clear map filters"
+              accessibilityLabel={t(
+                canRenderNativeMap ? "map.focusMe" : "map.openList"
+              )}
             >
-              <Ionicons name="filter-outline" size={22} color={colors.textInverse} />
-            </Pressable>
-          </LinearGradient>
-
-          <View style={styles.filterShell}>
-            <FilterBar
-              selectedFilter={selectedFilter}
-              onChange={setSelectedFilter}
-            />
-          </View>
-
-          <View style={styles.mapPanel}>
-            {canRenderNativeMap ? (
-              <MapView
-                ref={mapRef}
-                style={styles.map}
-                initialRegion={region}
-                customMapStyle={CLEAN_MAP_STYLE}
-                showsUserLocation
-                showsMyLocationButton={false}
-                showsCompass={false}
-                showsScale={false}
-                toolbarEnabled={false}
-              >
-                {filteredReports.map((incident) => (
-                  <IncidentMapMarker
-                    key={incident.id}
-                    incident={incident}
-                    onPress={modalState.openThreadModal}
-                  />
-                ))}
-              </MapView>
-            ) : (
-              <OpenStreetIncidentMap
-                incidents={filteredReports}
-                userLocation={userLocation}
-                onIncidentPress={modalState.openThreadModal}
-              />
-            )}
-
-            {showLoadingOverlay ? (
-              <View style={styles.loadingOverlay}>
-                <LoadingState message="Preparing map..." />
-              </View>
-            ) : null}
-
-            {errorMessage ? (
-              <View style={styles.errorBanner}>
-                <Ionicons name="warning" size={16} color={colors.dangerDark} />
-                <Text style={styles.errorText} numberOfLines={2}>
-                  {errorMessage}
-                </Text>
-              </View>
-            ) : null}
-
-            <View style={styles.mapActions}>
-              <Pressable
-                onPress={() => {
-                  if (canRenderNativeMap) {
-                    focusUserLocation();
-                    return;
-                  }
-
-                  router.push(ACTIVITY_ROUTE);
-                }}
-                style={({ pressed }) => [
-                  styles.roundActionButton,
-                  pressed && styles.iconButtonPressed,
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel="Focus on my location"
-              >
-                <Ionicons
-                  name={canRenderNativeMap ? "navigate" : "list-outline"}
-                  size={24}
-                  color={colors.primaryContainer}
-                />
-              </Pressable>
-            </View>
-          </View>
-
-          <View style={styles.legendBar}>
-            <View style={styles.legendGroup}>
-              <LegendDot color="#EF4444" label="High" />
-              <LegendDot color="#F59E0B" label="Moderate" />
-              <LegendDot color="#10B981" label="Low" />
-            </View>
-
-            <View style={styles.visibleCount}>
               <Ionicons
-                name="location-outline"
-                size={14}
-                color={colors.textSoft}
+                name={canRenderNativeMap ? "navigate" : "list-outline"}
+                size={24}
+                color={colors.primaryContainer}
               />
-              <Text style={styles.visibleCountText}>
-                {filteredReports.length} incidents visible
-              </Text>
-            </View>
+            </Pressable>
+          </View>
+        </View>
+
+        <View style={styles.legendBar}>
+          <View style={styles.legendGroup}>
+            <LegendDot
+              color={SEVERITY_COLORS.high}
+              label={t("incident.severity.high.label")}
+            />
+            <LegendDot
+              color={SEVERITY_COLORS.medium}
+              label={t("incident.severity.medium.label")}
+            />
+            <LegendDot
+              color={SEVERITY_COLORS.low}
+              label={t("incident.severity.low.label")}
+            />
+            <LegendDot color={RESOLVED_COLOR} label={t("map.legend.resolved")} />
           </View>
 
-          <View style={styles.statusStrip}>
-            <View style={styles.liveDot} />
-            <Text style={styles.statusStripText}>
-              {activeCount} active incidents
+          <View style={styles.visibleCount}>
+            <Ionicons
+              name="location-outline"
+              size={14}
+              color={colors.textSoft}
+            />
+            <Text style={styles.visibleCountText}>
+              {t("map.count", { count: visibleIncidents.length })}
             </Text>
           </View>
         </View>
-      </SafeAreaView>
-
-      <IncidentThreadModal
-        visible={modalState.isThreadModalVisible}
-        incident={modalState.selectedIncident}
-        onClose={modalState.closeThreadModal}
-        onOpenVerify={modalState.openVerifyModal}
-        onOpenResolve={modalState.openResolveModal}
-      />
-
-      <VerifyIncidentModal
-        visible={modalState.isVerifyModalVisible}
-        incident={modalState.selectedVerifyIncident}
-        userLocation={userLocation}
-        onClose={modalState.closeVerifyModal}
-      />
-
-      <ResolveIncidentModal
-        visible={modalState.isResolveModalVisible}
-        incident={modalState.selectedResolveIncident}
-        onClose={modalState.closeResolveModal}
-      />
-    </>
+      </View>
+    </SafeAreaView>
   );
 }
 

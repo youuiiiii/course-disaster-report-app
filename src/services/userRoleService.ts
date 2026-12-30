@@ -3,97 +3,28 @@ import { doc, getDoc } from "firebase/firestore";
 
 import { db } from "./firebase";
 
-export type UserRole = "reporter" | "moderator" | "admin";
+/**
+ * Decides which buttons to show. firestore.rules checks the same claims and
+ * the same document again before it allows anything.
+ */
+export const isUserModerator = async (user: User): Promise<boolean> => {
+  const { claims } = await user.getIdTokenResult(true);
 
-export type UserRoleSource = "custom_claim" | "firestore" | "default";
-
-export type UserAccess = {
-  role: UserRole;
-  isModerator: boolean;
-  source: UserRoleSource;
-};
-
-const ROLE_COLLECTION = "user_roles";
-
-const MODERATOR_ROLES: readonly UserRole[] = ["moderator", "admin"];
-
-const normalizeRole = (value: unknown): UserRole | null => {
-  if (value === "reporter" || value === "moderator" || value === "admin") {
-    return value;
+  if (
+    claims.admin === true ||
+    claims.moderator === true ||
+    claims.role === "admin" ||
+    claims.role === "moderator"
+  ) {
+    return true;
   }
 
-  return null;
-};
+  const roleDocument = await getDoc(doc(db, "user_roles", user.uid));
+  const data = roleDocument.data();
 
-const isModeratorRole = (role: UserRole) => {
-  return MODERATOR_ROLES.includes(role);
-};
-
-const getFirestoreAccess = async (user: User): Promise<UserAccess | null> => {
-  try {
-    const roleSnapshot = await getDoc(doc(db, ROLE_COLLECTION, user.uid));
-
-    if (!roleSnapshot.exists()) {
-      return null;
-    }
-
-    const roleData = roleSnapshot.data();
-    const firestoreRole = normalizeRole(roleData.role);
-
-    if (firestoreRole) {
-      return {
-        role: firestoreRole,
-        isModerator:
-          isModeratorRole(firestoreRole) || roleData.isModerator === true,
-        source: "firestore",
-      };
-    }
-
-    if (roleData.isModerator === true) {
-      return {
-        role: "moderator",
-        isModerator: true,
-        source: "firestore",
-      };
-    }
-
-    return null;
-  } catch (error) {
-    console.warn("Role document lookup skipped:", error);
-    return null;
-  }
-};
-
-export const getUserAccess = async (user: User): Promise<UserAccess> => {
-  const token = await user.getIdTokenResult(true);
-  const claimRole = normalizeRole(token.claims.role);
-
-  if (claimRole) {
-    return {
-      role: claimRole,
-      isModerator:
-        isModeratorRole(claimRole) || token.claims.moderator === true,
-      source: "custom_claim",
-    };
-  }
-
-  if (token.claims.moderator === true) {
-    return {
-      role: "moderator",
-      isModerator: true,
-      source: "custom_claim",
-    };
-  }
-
-  const firestoreAccess = await getFirestoreAccess(user);
-
-  if (firestoreAccess) {
-    return firestoreAccess;
-  }
-
-  return {
-    role: "reporter",
-    isModerator: false,
-    source: "default",
-  };
+  return (
+    data?.isModerator === true ||
+    data?.role === "moderator" ||
+    data?.role === "admin"
+  );
 };

@@ -1,265 +1,156 @@
 import { useEffect, useMemo, useState } from "react";
-import { Alert } from "react-native";
 
 import { useAuth } from "../../../contexts/AuthContext";
+import { useIncidents } from "../../../contexts/IncidentsContext";
+import { useI18n } from "../../../i18n";
 import {
   dismissIncidentContentReport,
   hideIncidentReport,
   markIncidentContentReportReviewed,
   restoreIncidentReport,
   subscribeToFlaggedIncidents,
-  subscribeToIncidents,
   subscribeToOpenContentReports,
 } from "../../../services/incidentService";
 import type {
   IncidentContentReport,
   IncidentReport,
 } from "../../../types/incident";
-import { getIncidentReviewPriorityScore } from "../../../utils/incidentConfidence";
-import { getReasonLabel } from "../moderationLabels";
+import { confirm, showMessage } from "../../../utils/dialog";
+import { getIncidentConfidence } from "../../../utils/incidentConfidence";
 
 export function useModerationScreen() {
   const { user, loading: authLoading, roleLoading, isModerator } = useAuth();
+  const { incidents } = useIncidents();
+  const { t } = useI18n();
 
-  const [contentReports, setContentReports] = useState<
-    IncidentContentReport[]
-  >([]);
-  const [incidents, setIncidents] = useState<IncidentReport[]>([]);
+  const [contentReports, setContentReports] = useState<IncidentContentReport[]>(
+    []
+  );
   const [flaggedReports, setFlaggedReports] = useState<IncidentReport[]>([]);
-  const [loadingReports, setLoadingReports] = useState(true);
-  const [loadingIncidents, setLoadingIncidents] = useState(true);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
-  const [moderationReason, setModerationReason] = useState("");
+  const [loadingTickets, setLoadingTickets] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!user || !isModerator) {
+    if (!isModerator) {
       return;
     }
 
-    setLoadingReports(true);
-    setLoadingIncidents(true);
-
-    const unsubscribeContentReports = subscribeToOpenContentReports(
-      (items) => {
-        setContentReports(items);
-        setLoadingReports(false);
-        setErrorMessage(null);
-      },
-      (error) => {
-        setErrorMessage(error.message || "Could not load moderation queue.");
-        setLoadingReports(false);
-      }
-    );
-
-    const unsubscribeIncidents = subscribeToIncidents(
-      (items) => {
-        setIncidents(items);
-        setLoadingIncidents(false);
-      },
-      (error) => {
-        setErrorMessage(error.message || "Could not load incident data.");
-        setLoadingIncidents(false);
-      }
-    );
-
+    const onError = (error: Error) => {
+      console.error("Moderation error:", error);
+      setFailed(true);
+      setLoadingTickets(false);
+    };
+    const unsubscribeTickets = subscribeToOpenContentReports((items) => {
+      setContentReports(items);
+      setLoadingTickets(false);
+    }, onError);
     const unsubscribeFlagged = subscribeToFlaggedIncidents(
       setFlaggedReports,
-      (error) => {
-        setErrorMessage(error.message || "Could not load flagged reports.");
-      }
+      onError
     );
 
     return () => {
+      unsubscribeTickets();
       unsubscribeFlagged();
-      unsubscribeContentReports();
-      unsubscribeIncidents();
     };
-  }, [user, isModerator]);
+  }, [isModerator]);
 
   const incidentById = useMemo(() => {
-    return [...incidents, ...flaggedReports].reduce<
-      Record<string, IncidentReport>
-    >((acc, item) => {
-      acc[item.id] = item;
-      return acc;
-    }, {});
+    return new Map(
+      [...incidents, ...flaggedReports].map((item) => [item.id, item])
+    );
   }, [incidents, flaggedReports]);
 
   const sortedContentReports = useMemo(() => {
-    return [...contentReports].sort((first, second) => {
-      const firstIncident = incidentById[first.reportId];
-      const secondIncident = incidentById[second.reportId];
+    const getPriority = (ticket: IncidentContentReport) => {
+      const incident = incidentById.get(ticket.reportId);
+      return incident ? getIncidentConfidence(incident).reviewPriorityScore : 0;
+    };
 
-      const firstPriority = firstIncident
-        ? getIncidentReviewPriorityScore(firstIncident)
-        : 100;
-      const secondPriority = secondIncident
-        ? getIncidentReviewPriorityScore(secondIncident)
-        : 100;
-
-      if (secondPriority !== firstPriority) {
-        return secondPriority - firstPriority;
-      }
-
-      const firstCreatedAt = first.createdAt?.getTime() ?? 0;
-      const secondCreatedAt = second.createdAt?.getTime() ?? 0;
-
-      return secondCreatedAt - firstCreatedAt;
-    });
+    // The query already puts the newest ticket first.
+    return [...contentReports].sort((a, b) => getPriority(b) - getPriority(a));
   }, [contentReports, incidentById]);
-
-  const checkingAccess = authLoading || roleLoading;
-  const loading = checkingAccess || loadingReports || loadingIncidents;
 
   const reviewer = user?.displayName ?? user?.uid ?? "moderator";
 
-  const handleDismiss = (ticket: IncidentContentReport) => {
-    Alert.alert(
-      "Dismiss Content Report",
-      "This ticket will be marked as no action needed. The content remains public.",
-      [
-        {
-          text: "Cancel",
-          style: "cancel",
-        },
-        {
-          text: "Dismiss",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              setSelectedTicketId(ticket.id);
-
-              await dismissIncidentContentReport({
-                contentReportId: ticket.id,
-                reviewedBy: reviewer,
-              });
-
-              Alert.alert("Done", "Ticket dismissed successfully.");
-            } catch (error) {
-              Alert.alert(
-                "Could Not Dismiss",
-                error instanceof Error
-                  ? error.message
-                  : "Something went wrong while dismissing the ticket."
-              );
-            } finally {
-              setSelectedTicketId(null);
-            }
-          },
-        },
-      ]
-    );
+  const run = async (id: string, action: () => Promise<void>) => {
+    try {
+      setBusyId(id);
+      await action();
+    } catch (error) {
+      console.error("Moderation error:", error);
+      showMessage(t("action.failed.title"), t("action.failed.message"));
+    } finally {
+      setBusyId(null);
+    }
   };
 
-  const handleHide = (ticket: IncidentContentReport) => {
-    const incident = incidentById[ticket.reportId];
+  const dismissTicket = (ticket: IncidentContentReport) =>
+    run(ticket.id, () =>
+      dismissIncidentContentReport({
+        contentReportId: ticket.id,
+        reviewedBy: reviewer,
+      })
+    );
 
-    if (!incident) {
-      Alert.alert(
-        "Incident Not Found",
-        "The target content was not found or is no longer visible."
-      );
+  const hideTicketReport = async (
+    ticket: IncidentContentReport,
+    reason: string
+  ) => {
+    const confirmed = await confirm({
+      title: t("moderation.hide.title"),
+      message: t("moderation.hide.message"),
+      confirmLabel: t("moderation.hide"),
+      cancelLabel: t("common.cancel"),
+      destructive: true,
+    });
+
+    if (!confirmed) {
       return;
     }
 
-    const finalReason =
-      moderationReason.trim() ||
-      `${getReasonLabel(ticket.reason)}${
-        ticket.note ? ` - ${ticket.note.trim()}` : ""
-      }`;
-
-    Alert.alert(
-      "Hide Report",
-      "This report will be hidden from Map and Home. Continue?",
-      [
-        {
-          text: "Cancel",
-          style: "cancel",
-        },
-        {
-          text: "Hide",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              setSelectedTicketId(ticket.id);
-
-              await hideIncidentReport({
-                reportId: ticket.reportId,
-                reason: finalReason,
-                moderatedBy: reviewer,
-              });
-
-              await markIncidentContentReportReviewed({
-                contentReportId: ticket.id,
-                reviewedBy: reviewer,
-              });
-
-              setModerationReason("");
-
-              Alert.alert("Hidden", "The report was hidden successfully.");
-            } catch (error) {
-              Alert.alert(
-                "Could Not Hide",
-                error instanceof Error
-                  ? error.message
-                  : "Something went wrong while hiding the report."
-              );
-            } finally {
-              setSelectedTicketId(null);
-            }
-          },
-        },
-      ]
-    );
+    await run(ticket.id, async () => {
+      await hideIncidentReport({
+        reportId: ticket.reportId,
+        reason: reason.trim() || ticket.reason,
+        moderatedBy: reviewer,
+      });
+      await markIncidentContentReportReviewed({
+        contentReportId: ticket.id,
+        reviewedBy: reviewer,
+      });
+    });
   };
 
-  const settleFlaggedReport = async (
+  const settleFlaggedReport = (
     incident: IncidentReport,
     decision: "restore" | "hide"
-  ) => {
-    try {
-      setSelectedTicketId(incident.id);
-
-      if (decision === "restore") {
-        await restoreIncidentReport({
-          reportId: incident.id,
-          moderatedBy: reviewer,
-        });
-      } else {
-        await hideIncidentReport({
-          reportId: incident.id,
-          reason: incident.moderationReason ?? "Voted down by the community.",
-          moderatedBy: reviewer,
-        });
-      }
-    } catch (error) {
-      Alert.alert(
-        "Could Not Save",
-        error instanceof Error
-          ? error.message
-          : "Something went wrong while saving the decision."
-      );
-    } finally {
-      setSelectedTicketId(null);
-    }
-  };
+  ) =>
+    run(incident.id, () =>
+      decision === "restore"
+        ? restoreIncidentReport({
+            reportId: incident.id,
+            moderatedBy: reviewer,
+          })
+        : hideIncidentReport({
+            reportId: incident.id,
+            reason: incident.moderationReason ?? "",
+            moderatedBy: reviewer,
+          })
+    );
 
   return {
-    user,
     isModerator,
-    checkingAccess,
-    loading,
-    errorMessage,
+    checkingAccess: authLoading || roleLoading,
+    loadingTickets,
+    failed,
     contentReports: sortedContentReports,
     flaggedReports,
-    settleFlaggedReport,
     incidentById,
-    selectedTicketId,
-    moderationReason,
-    setModerationReason,
-    handleDismiss,
-    handleHide,
+    busyId,
+    dismissTicket,
+    hideTicketReport,
+    settleFlaggedReport,
   };
 }

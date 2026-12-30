@@ -1,8 +1,6 @@
 import { Href, Link, Redirect, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import {
-  ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -14,13 +12,16 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
+import AppButton from "@/components/ui/AppButton";
 import { useAuth } from "@/contexts/AuthContext";
 import { colors } from "@/theme/colors";
 import { useI18n } from "@/i18n";
 import { radius } from "@/theme/layout";
+import { showMessage } from "@/utils/dialog";
 
 const HOME_ROUTE = "/(tabs)" as Href;
 const LOGIN_ROUTE = "/login" as Href;
+const PASSWORD_MIN_LENGTH = 8;
 
 export default function RegisterScreen() {
   const router = useRouter();
@@ -31,7 +32,7 @@ export default function RegisterScreen() {
   // 0: Onboarding intro slides
   // 1: Welcome/Landing Screen
   // 2: Name and email
-  // 3: Create password (with strength meter)
+  // 3: Create password
   // 4: Success page. Firebase sends a link to confirm the email address.
   const [step, setStep] = useState<0 | 1 | 2 | 3 | 4>(0);
   const [activeSlide, setActiveSlide] = useState(0);
@@ -45,12 +46,12 @@ export default function RegisterScreen() {
     {
       title: t("onboarding.slide1.title"),
       description: t("onboarding.slide1.desc"),
-      icon: "alert-circle-outline" as const,
+      icon: "call-outline" as const,
     },
     {
       title: t("onboarding.slide2.title"),
       description: t("onboarding.slide2.desc"),
-      icon: "calendar-outline" as const,
+      icon: "people-outline" as const,
     },
   ], [t]);
 
@@ -70,56 +71,22 @@ export default function RegisterScreen() {
   // Submit state
   const [submitting, setSubmitting] = useState(false);
 
-  // Validasi Step 2 (Data Diri)
   const handleValidateStep2 = () => {
     const cleanName = name.trim();
     const cleanEmail = email.trim().toLowerCase();
 
-    if (!cleanName) {
-      Alert.alert("Name Required", "Enter your full name.");
-      return;
-    }
     if (cleanName.length < 3) {
-      Alert.alert("Name Too Short", "Name must be at least 3 characters.");
+      showMessage(t("auth.signUp"), t("auth.nameTooShort"));
       return;
     }
-    if (!cleanEmail) {
-      Alert.alert("Email Required", "Enter your email address.");
-      return;
-    }
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(cleanEmail)) {
-      Alert.alert("Invalid Email", "Please enter a valid email address.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      showMessage(t("auth.signUp"), t("auth.emailInvalid"));
       return;
     }
     setStep(3);
   };
 
-  // Password strength (step 3)
-  const passwordCriteria = useMemo(() => {
-    const hasMinLength = password.length >= 8;
-    const hasNumber = /\d/.test(password);
-    const hasSymbol = /[^A-Za-z0-9]/.test(password);
-
-    return {
-      hasMinLength,
-      hasNumber,
-      hasSymbol,
-    };
-  }, [password]);
-
-  const passwordStrength = useMemo(() => {
-    let score = 0;
-    if (passwordCriteria.hasMinLength) score += 1;
-    if (passwordCriteria.hasNumber) score += 1;
-    if (passwordCriteria.hasSymbol) score += 1;
-
-    return {
-      score, // 0 to 3
-      label: score === 3 ? "Strong" : score === 2 ? "Medium" : score === 1 ? "Weak" : "Too Short",
-      color: score === 3 ? colors.success : score === 2 ? colors.warning : colors.danger,
-    };
-  }, [passwordCriteria]);
+  const passwordLongEnough = password.length >= PASSWORD_MIN_LENGTH;
 
   // Redirect if logged in (only if not on the success page)
   if (!loading && user && step !== 4) {
@@ -128,11 +95,6 @@ export default function RegisterScreen() {
 
   // Submit registration (step 3 -> 4)
   const handleFinalSubmit = async () => {
-    if (passwordStrength.score < 2) {
-      Alert.alert("Password Weak", "Please create a stronger password (at least Medium strength) to protect your account.");
-      return;
-    }
-
     try {
       setSubmitting(true);
       const cleanName = name.trim();
@@ -143,16 +105,20 @@ export default function RegisterScreen() {
       
       setStep(4);
     } catch (error) {
-      Alert.alert(
-        "Registration Failed",
-        error instanceof Error ? error.message : "Could not create an account. Please try again."
+      const code = (error as { code?: string } | null)?.code;
+
+      console.error("Registration failed:", error);
+      showMessage(
+        t("auth.signUp"),
+        code === "auth/email-already-in-use"
+          ? t("auth.emailInUse")
+          : t("auth.registerFailed")
       );
     } finally {
       setSubmitting(false);
     }
   };
 
-  // Navigasi masuk ke Home setelah pendaftaran sukses
   const handleExploreApp = () => {
     router.replace(HOME_ROUTE);
   };
@@ -208,7 +174,10 @@ export default function RegisterScreen() {
               ))}
             </View>
 
-            <Pressable
+            <AppButton
+              title={activeSlide === 2 ? t("onboarding.getStarted") : t("onboarding.continue")}
+              size="lg"
+              fullWidth
               onPress={() => {
                 if (activeSlide < 2) {
                   setActiveSlide(activeSlide + 1);
@@ -216,16 +185,7 @@ export default function RegisterScreen() {
                   setStep(1);
                 }
               }}
-              style={({ pressed }) => [
-                styles.primaryButton,
-                pressed && styles.buttonPressed,
-                { marginHorizontal: 24, marginBottom: 16 }
-              ]}
-            >
-              <Text style={styles.primaryButtonText}>
-                {activeSlide === 2 ? t("onboarding.getStarted") : t("onboarding.continue")}
-              </Text>
-            </Pressable>
+            />
           </View>
         )}
 
@@ -237,7 +197,6 @@ export default function RegisterScreen() {
                 <Ionicons name="shield-checkmark" size={48} color={colors.textInverse} />
               </View>
               <Text style={styles.logoTextLarge}>SIGAP</Text>
-              <Text style={styles.welcomeSubtitle}>INCIDENT READY APP</Text>
             </View>
 
             <View style={styles.welcomeBottom}>
@@ -246,20 +205,17 @@ export default function RegisterScreen() {
                 {t("auth.welcomeDesc")}
               </Text>
 
-              <Pressable
+              <AppButton
+                title={t("auth.createAccount")}
+                size="lg"
+                fullWidth
                 onPress={() => setStep(2)}
-                style={({ pressed }) => [
-                  styles.primaryButton,
-                  pressed && styles.buttonPressed,
-                ]}
-              >
-                <Text style={styles.primaryButtonText}>{t("auth.createAccount")}</Text>
-              </Pressable>
+              />
 
               <View style={styles.welcomeFooter}>
                 <Text style={styles.welcomeFooterText}>{t("auth.alreadyHaveAccount")}</Text>
                 <Link href={LOGIN_ROUTE} asChild>
-                  <Pressable>
+                  <Pressable accessibilityRole="link" hitSlop={8}>
                     <Text style={styles.welcomeFooterLink}> {t("auth.signIn")}</Text>
                   </Pressable>
                 </Link>
@@ -279,7 +235,7 @@ export default function RegisterScreen() {
             </View>
 
             <View style={styles.formCard}>
-              {/* Step 2: Data Diri Form */}
+              {/* Step 2: name and email */}
               {step === 2 && (
                 <View>
                   <Text style={styles.title}>{t("auth.signUp")}</Text>
@@ -298,6 +254,7 @@ export default function RegisterScreen() {
                         <TextInput
                           value={name}
                           onChangeText={setName}
+                          accessibilityLabel={t("auth.fullName")}
                           placeholder={t("auth.fullNamePlaceholder")}
                           placeholderTextColor={colors.textSoft}
                           style={styles.textInput}
@@ -317,10 +274,12 @@ export default function RegisterScreen() {
                         <TextInput
                           value={email}
                           onChangeText={setEmail}
+                          accessibilityLabel={t("auth.email")}
                           placeholder={t("auth.emailPlaceholder")}
                           placeholderTextColor={colors.textSoft}
                           autoCapitalize="none"
                           keyboardType="email-address"
+                          autoComplete="email"
                           style={styles.textInput}
                           onFocus={() => setEmailFocused(true)}
                           onBlur={() => setEmailFocused(false)}
@@ -328,15 +287,12 @@ export default function RegisterScreen() {
                       </View>
                     </View>
 
-                    <Pressable
+                    <AppButton
+                      title={t("auth.signUpBtn")}
+                      size="lg"
+                      fullWidth
                       onPress={handleValidateStep2}
-                      style={({ pressed }) => [
-                        styles.primaryButton,
-                        pressed && styles.buttonPressed,
-                      ]}
-                    >
-                      <Text style={styles.primaryButtonText}>{t("auth.signUpBtn")}</Text>
-                    </Pressable>
+                    />
                   </View>
                 </View>
               )}
@@ -360,9 +316,12 @@ export default function RegisterScreen() {
                         <TextInput
                           value={password}
                           onChangeText={setPassword}
+                          accessibilityLabel={t("auth.password")}
                           placeholder={t("auth.passwordPlaceholder")}
                           placeholderTextColor={colors.textSoft}
                           secureTextEntry={!showPassword}
+                          autoCapitalize="none"
+                          autoComplete="new-password"
                           style={styles.textInput}
                           onFocus={() => setPasswordFocused(true)}
                           onBlur={() => setPasswordFocused(false)}
@@ -370,6 +329,11 @@ export default function RegisterScreen() {
                         />
                         <Pressable
                           onPress={() => setShowPassword(!showPassword)}
+                          accessibilityRole="button"
+                          accessibilityLabel={t(
+                            showPassword ? "auth.hidePassword" : "auth.showPassword"
+                          )}
+                          hitSlop={8}
                           style={styles.eyeButton}
                         >
                           <Ionicons
@@ -381,75 +345,18 @@ export default function RegisterScreen() {
                       </View>
                     </View>
 
-                    {/* Progress Bar Strength */}
-                    {password.length > 0 && (
-                      <View style={styles.strengthBarContainer}>
-                        <View
-                          style={[
-                            styles.strengthBarFill,
-                            {
-                              width: `${(passwordStrength.score / 3) * 100}%`,
-                              backgroundColor: passwordStrength.color,
-                            },
-                          ]}
-                        />
-                        <Text style={[styles.strengthLabel, { color: passwordStrength.color }]}>
-                          {passwordStrength.label}
-                        </Text>
-                      </View>
-                    )}
+                    <Text style={styles.hint}>
+                      {t("auth.passwordHint", { count: PASSWORD_MIN_LENGTH })}
+                    </Text>
 
-                    {/* Criteria Checklist */}
-                    <View style={styles.criteriaContainer}>
-                      <View style={styles.criteriaRow}>
-                        <Ionicons
-                          name={passwordCriteria.hasMinLength ? "checkmark-circle" : "close-circle"}
-                          size={16}
-                          color={passwordCriteria.hasMinLength ? colors.success : colors.textSoft}
-                        />
-                        <Text style={[styles.criteriaText, passwordCriteria.hasMinLength && styles.criteriaTextActive]}>
-                          8 characters minimum
-                        </Text>
-                      </View>
-
-                      <View style={styles.criteriaRow}>
-                        <Ionicons
-                          name={passwordCriteria.hasNumber ? "checkmark-circle" : "close-circle"}
-                          size={16}
-                          color={passwordCriteria.hasNumber ? colors.success : colors.textSoft}
-                        />
-                        <Text style={[styles.criteriaText, passwordCriteria.hasNumber && styles.criteriaTextActive]}>
-                          a number
-                        </Text>
-                      </View>
-
-                      <View style={styles.criteriaRow}>
-                        <Ionicons
-                          name={passwordCriteria.hasSymbol ? "checkmark-circle" : "close-circle"}
-                          size={16}
-                          color={passwordCriteria.hasSymbol ? colors.success : colors.textSoft}
-                        />
-                        <Text style={[styles.criteriaText, passwordCriteria.hasSymbol && styles.criteriaTextActive]}>
-                          a symbol
-                        </Text>
-                      </View>
-                    </View>
-
-                    <Pressable
+                    <AppButton
+                      title={t("onboarding.continue")}
+                      size="lg"
+                      fullWidth
+                      loading={submitting}
+                      disabled={!passwordLongEnough}
                       onPress={handleFinalSubmit}
-                      style={({ pressed }) => [
-                        styles.primaryButton,
-                        pressed && styles.buttonPressed,
-                        (submitting || passwordStrength.score < 2) && styles.buttonDisabled,
-                      ]}
-                      disabled={submitting || passwordStrength.score < 2}
-                    >
-                      {submitting ? (
-                        <ActivityIndicator color="#FFFFFF" />
-                      ) : (
-                        <Text style={styles.primaryButtonText}>{t("onboarding.continue")}</Text>
-                      )}
-                    </Pressable>
+                    />
                   </View>
                 </View>
               )}
@@ -458,7 +365,7 @@ export default function RegisterScreen() {
               <View style={styles.formFooter}>
                 <Text style={styles.alreadyAccountText}>{t("auth.alreadyHaveAccount")}</Text>
                 <Link href={LOGIN_ROUTE} asChild>
-                  <Pressable>
+                  <Pressable accessibilityRole="link" hitSlop={8}>
                     <Text style={styles.formFooterLink}> {t("auth.signIn")}</Text>
                   </Pressable>
                 </Link>
@@ -482,20 +389,12 @@ export default function RegisterScreen() {
               {t("auth.successDesc", { email: email.trim().toLowerCase() })}
             </Text>
 
-            <Pressable
+            <AppButton
+              title={t("onboarding.continue")}
+              size="lg"
+              fullWidth
               onPress={handleExploreApp}
-              style={({ pressed }) => [
-                styles.primaryButton,
-                pressed && styles.buttonPressed,
-                { width: "100%", paddingHorizontal: 40 }
-              ]}
-            >
-              <Text style={styles.primaryButtonText}>{t("onboarding.continue")}</Text>
-            </Pressable>
-
-            <Text style={styles.legalText}>
-              {t("auth.legalText")}
-            </Text>
+            />
           </View>
         )}
       </ScrollView>
@@ -505,9 +404,13 @@ export default function RegisterScreen() {
 }
 
 const styles = StyleSheet.create({
+  hint: {
+    fontSize: 12,
+    color: colors.textMuted,
+  },
   container: {
     flex: 1,
-    backgroundColor: colors.background, // Light neutral background matching Wecare
+    backgroundColor: colors.background,
   },
   scrollContent: {
     flexGrow: 1,
@@ -528,7 +431,7 @@ const styles = StyleSheet.create({
   brandIconWrapper: {
     width: 64,
     height: 64,
-    borderRadius: 16,                            // Rounded square like Terra login
+    borderRadius: 16,
     backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
@@ -541,7 +444,7 @@ const styles = StyleSheet.create({
   brandIconWrapperLarge: {
     width: 96,
     height: 96,
-    borderRadius: 24,                            // Rounded square large
+    borderRadius: 24,
     backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
@@ -564,13 +467,6 @@ const styles = StyleSheet.create({
     color: colors.primary,
     letterSpacing: 4,
     marginTop: 12,
-  },
-  welcomeSubtitle: {
-    marginTop: 6,
-    fontSize: 12,
-    fontWeight: "600",
-    color: colors.textMuted,
-    letterSpacing: 2,
   },
   welcomeBottom: {
     marginBottom: 60,
@@ -611,11 +507,11 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   formCard: {
-    backgroundColor: "rgba(255, 255, 255, 0.85)", // Glass-card effect
-    borderRadius: radius.xl,                       // 16px
+    backgroundColor: "rgba(255, 255, 255, 0.85)",
+    borderRadius: radius.xl,
     padding: 28,
     borderWidth: 1,
-    borderColor: "rgba(196, 200, 188, 0.3)",       // outline-variant at 30%
+    borderColor: "rgba(196, 200, 188, 0.3)",
     shadowColor: colors.shadow,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.06,
@@ -647,22 +543,12 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     marginLeft: 2,
   },
-  input: {
-    backgroundColor: colors.surfaceMuted,          // Warm cream input bg
-    borderWidth: 0,                                // No border by default
-    borderRadius: radius.md,                       // 12px
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    fontSize: 14,
-    fontWeight: "500",
-    color: colors.text,
-  },
   inputWrapper: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: colors.surfaceMuted,          // Warm cream input bg
-    borderWidth: 0,                                // No border by default
-    borderRadius: radius.md,                       // 12px
+    backgroundColor: colors.surfaceMuted,
+    borderWidth: 0,
+    borderRadius: radius.md,
     paddingHorizontal: 14,
   },
   inputIcon: {
@@ -677,67 +563,11 @@ const styles = StyleSheet.create({
   },
   inputFocused: {
     borderWidth: 2,
-    borderColor: "rgba(74, 124, 89, 0.3)",         // Green focus ring at 30%
+    borderColor: "rgba(74, 124, 89, 0.3)",
     backgroundColor: colors.surfaceMuted,
-  },
-  primaryButton: {
-    backgroundColor: colors.primary,               // Forest green
-    borderRadius: radius.md,
-    paddingVertical: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 8,
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  primaryButtonText: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: "#FFFFFF",
-  },
-  buttonPressed: {
-    opacity: 0.85,
-    transform: [{ scale: 0.98 }],
-  },
-  buttonDisabled: {
-    opacity: 0.5,
   },
   eyeButton: {
     padding: 8,
-  },
-  strengthBarContainer: {
-    gap: 6,
-    marginTop: 4,
-  },
-  strengthBarFill: {
-    height: 6,
-    borderRadius: 3,
-  },
-  strengthLabel: {
-    fontSize: 11,
-    fontWeight: "700",
-    textAlign: "right",
-  },
-  criteriaContainer: {
-    gap: 8,
-    marginVertical: 8,
-  },
-  criteriaRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  criteriaText: {
-    fontSize: 12,
-    fontWeight: "500",
-    color: colors.textMuted,
-  },
-  criteriaTextActive: {
-    color: colors.text,
-    fontWeight: "700",
   },
   formFooter: {
     flexDirection: "row",
@@ -763,7 +593,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     minHeight: 550,
-    backgroundColor: colors.background, // Light background matching Wecare
+    backgroundColor: colors.background,
   },
   successIconWrapper: {
     marginBottom: 32,
@@ -771,7 +601,7 @@ const styles = StyleSheet.create({
   successIconOuter: {
     width: 100,
     height: 100,
-    borderRadius: 24,                            // Rounded square
+    borderRadius: 24,
     backgroundColor: colors.primarySoft,
     alignItems: "center",
     justifyContent: "center",
@@ -798,13 +628,6 @@ const styles = StyleSheet.create({
     marginBottom: 40,
     paddingHorizontal: 16,
   },
-  legalText: {
-    fontSize: 11,
-    fontWeight: "500",
-    color: colors.textMuted,
-    textAlign: "center",
-    marginTop: 32,
-  },
   onboardingContainer: {
     flex: 1,
     padding: 24,
@@ -813,7 +636,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   onboardingCard: {
-    backgroundColor: "rgba(255, 255, 255, 0.85)", // Glass-card effect
+    backgroundColor: "rgba(255, 255, 255, 0.85)",
     borderRadius: radius.xl,
     padding: 32,
     alignItems: "center",
@@ -832,7 +655,7 @@ const styles = StyleSheet.create({
   onboardingIconOuter: {
     width: 96,
     height: 96,
-    borderRadius: 24,                            // Rounded square
+    borderRadius: 24,
     backgroundColor: colors.primarySoft,
     alignItems: "center",
     justifyContent: "center",

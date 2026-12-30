@@ -4,6 +4,7 @@ import {
   QueryDocumentSnapshot,
 } from "firebase/firestore";
 
+import { getCategoryBySubcategory } from "../../constants/incident";
 import {
   IncidentAccuracyVote,
   IncidentContentReport,
@@ -11,8 +12,8 @@ import {
   IncidentReport,
   IncidentVerification,
 } from "../../types/incident";
+import { getDistanceInMeters } from "../../utils/geo";
 import {
-  isSubcategoryCompatibleWithCategory,
   normalizeAccuracyVoteType,
   normalizeCategory,
   normalizeCommunityUpdateType,
@@ -32,14 +33,40 @@ import {
   normalizeStatus,
   normalizeStringArray,
   normalizeSubcategory,
-  normalizeTrustStatus,
-  normalizeType,
   normalizeUrgencyLevel,
   normalizeUrgencyScore,
   normalizeVerificationStatus,
   normalizeVerificationType,
   toDate,
 } from "./normalizers";
+
+/** "Anonymous" is what the database holds for no name. The app translates it. */
+const normalizeName = (value: unknown): string | null => {
+  const name = normalizeNullableString(value);
+
+  return name === "Anonymous" ? null : name;
+};
+
+/** Old reports hold the reporter's coordinates. Only the distance leaves here. */
+const getReporterDistance = (
+  data: DocumentData,
+  latitude: number,
+  longitude: number
+): number | null => {
+  const reporterLatitude = normalizeLatitude(data.reportedFromLatitude);
+  const reporterLongitude = normalizeLongitude(data.reportedFromLongitude);
+
+  if (reporterLatitude === null || reporterLongitude === null) {
+    return normalizeNullableNumber(data.reporterDistanceMeters);
+  }
+
+  return Math.round(
+    getDistanceInMeters(
+      { latitude, longitude },
+      { latitude: reporterLatitude, longitude: reporterLongitude }
+    )
+  );
+};
 
 export const mapIncidentDocument = (
   snapshot: DocumentSnapshot<DocumentData> | QueryDocumentSnapshot<DocumentData>
@@ -50,14 +77,10 @@ export const mapIncidentDocument = (
 
   const data = snapshot.data();
 
-  const rawSubcategory = normalizeSubcategory(data.subcategory);
-  const rawType = normalizeType(data.type);
-
-  const category = normalizeCategory({
-    category: data.category,
-    subcategory: rawSubcategory,
-    type: rawType,
-  });
+  // Old reports kept the subcategory in "type".
+  const rawSubcategory =
+    normalizeSubcategory(data.subcategory) ?? normalizeSubcategory(data.type);
+  const category = normalizeCategory(data.category, rawSubcategory);
 
   if (!category) {
     console.warn("Skipping invalid incident document:", snapshot.id, {
@@ -81,16 +104,10 @@ export const mapIncidentDocument = (
     return null;
   }
 
-  const subcategory = isSubcategoryCompatibleWithCategory(
-    rawSubcategory,
-    category
-  )
-    ? rawSubcategory
-    : null;
-
-  const type = isSubcategoryCompatibleWithCategory(rawType, category)
-    ? rawType
-    : null;
+  const subcategory =
+    rawSubcategory && getCategoryBySubcategory(rawSubcategory) === category
+      ? rawSubcategory
+      : null;
 
   const coverImageUri = normalizeNullableString(data.imageUri);
   const storedImageUris = normalizeStringArray(data.imageUris);
@@ -101,7 +118,6 @@ export const mapIncidentDocument = (
 
     category,
     subcategory,
-    type,
     domain: normalizeIncidentDomain(data.domain),
     kind: normalizeIncidentKind(data.kind),
     impactAnswers: normalizeImpactAnswers(data.impactAnswers),
@@ -124,14 +140,13 @@ export const mapIncidentDocument = (
           : [],
 
     address: normalizeNullableString(data.address),
-    reportedBy: normalizeNullableString(data.reportedBy),
+    reportedBy: normalizeName(data.reportedBy),
     reporterUid: normalizeNullableString(data.reporterUid),
     locationAccuracyMeters: normalizeNullableNumber(
       data.locationAccuracyMeters
     ),
     locationSource: normalizeReportLocationSource(data.locationSource),
-    reportedFromLatitude: normalizeNullableNumber(data.reportedFromLatitude),
-    reportedFromLongitude: normalizeNullableNumber(data.reportedFromLongitude),
+    reporterDistanceMeters: getReporterDistance(data, latitude, longitude),
 
     verificationStatus: normalizeVerificationStatus(data.verificationStatus),
     verificationCount: normalizeCount(data.verificationCount),
@@ -156,11 +171,10 @@ export const mapIncidentDocument = (
 
     resolvedImageUri: normalizeNullableString(data.resolvedImageUri),
     resolutionNote: normalizeNullableString(data.resolutionNote),
-    resolvedBy: normalizeNullableString(data.resolvedBy),
+    resolvedBy: normalizeName(data.resolvedBy),
     resolvedByActorKey: normalizeNullableString(data.resolvedByActorKey),
     resolvedAt: toDate(data.resolvedAt),
 
-    trustStatus: normalizeTrustStatus(data.trustStatus),
     moderationStatus: normalizeModerationStatus(data.moderationStatus),
     moderationReason: normalizeNullableString(data.moderationReason),
     moderatedBy: normalizeNullableString(data.moderatedBy),
@@ -181,9 +195,10 @@ export const mapVerificationDocument = (
     conditionStatus: normalizeConditionStatus(data.conditionStatus),
     note: normalizeNullableString(data.note) ?? "",
     imageUri: normalizeNullableString(data.imageUri) ?? "",
-    latitude: normalizeLatitude(data.latitude) ?? 0,
-    longitude: normalizeLongitude(data.longitude) ?? 0,
-    userName: normalizeNullableString(data.userName),
+    distanceFromIncidentMeters: normalizeNullableNumber(
+      data.distanceFromIncidentMeters
+    ),
+    userName: normalizeName(data.userName),
     actorKey: normalizeNullableString(data.actorKey) ?? "",
     createdAt: toDate(data.createdAt),
   };
@@ -204,7 +219,7 @@ export const mapReplyDocument = (
     replyToUserName: normalizeNullableString(data.replyToUserName),
     updateType: normalizeCommunityUpdateType(data.updateType),
     moderationStatus: normalizeModerationStatus(data.moderationStatus),
-    userName: normalizeNullableString(data.userName),
+    userName: normalizeName(data.userName),
     actorKey: normalizeNullableString(data.actorKey) ?? "",
     createdAt: toDate(data.createdAt),
   };
@@ -237,8 +252,7 @@ export const mapIncidentContentReportDocument = (
         ? data.status
         : "open",
     actorKey: normalizeNullableString(data.actorKey) ?? "",
-    userName: normalizeNullableString(data.userName),
-    userEmail: normalizeNullableString(data.userEmail),
+    userName: normalizeName(data.userName),
     reviewedBy: normalizeNullableString(data.reviewedBy),
     reviewedAt: toDate(data.reviewedAt),
     createdAt: toDate(data.createdAt),

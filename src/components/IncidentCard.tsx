@@ -1,63 +1,55 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { getIncidentDisplayMeta } from "../constants/incident";
+import { getIncidentMeta } from "../constants/incident";
+import { getIncidentLabel, useI18n } from "../i18n";
 import { colors } from "../theme/colors";
 import { radius, shadow, spacing } from "../theme/layout";
 import type { IncidentReport } from "../types/incident";
+import { getIncidentState, INCIDENT_STATE_BADGES } from "../utils/incidentStatus";
+import { formatRelativeTime } from "../utils/time";
+import StatusBadge from "./ui/StatusBadge";
 
 type IncidentCardProps = {
   incident: IncidentReport;
   onPress?: (incident: IncidentReport) => void;
-  showImage?: boolean;
-  compact?: boolean;
-  variant?: "default" | "home";
 };
 
-export default function IncidentCard({
-  incident,
-  onPress,
-  compact = false,
-}: IncidentCardProps) {
-  const meta = getIncidentDisplayMeta({
-    category: incident.category,
-    subcategory: incident.subcategory ?? incident.type,
-  });
-
-  const title = incident.title?.trim() || meta.shortLabel || "Incident";
+export default function IncidentCard({ incident, onPress }: IncidentCardProps) {
+  const { t } = useI18n();
+  const meta = getIncidentMeta(incident);
+  const state = getIncidentState(incident);
+  const badge = INCIDENT_STATE_BADGES[state];
   const address =
     incident.address ||
     `${incident.latitude.toFixed(4)}, ${incident.longitude.toFixed(4)}`;
-  const status = getIncidentStatusMeta(incident);
-  const reportCount =
-    (incident.verificationCount ?? 0) +
-    (incident.replyCount ?? 0) +
-    (incident.evidenceCount ?? 0);
 
   return (
     <Pressable
+      disabled={!onPress}
       onPress={() => onPress?.(incident)}
+      accessibilityRole={onPress ? "button" : undefined}
       style={({ pressed }) => [
         styles.card,
-        compact && styles.cardCompact,
+        (state === "stale" || state === "hidden") && styles.cardDimmed,
         pressed && styles.cardPressed,
       ]}
     >
       <View style={[styles.iconBox, { backgroundColor: meta.lightColor }]}>
-        <Ionicons name={meta.iconName} size={22} color={meta.color} />
+        <Ionicons
+          name={meta.iconName}
+          size={22}
+          color={meta.color}
+          accessibilityLabel={getIncidentLabel(t, incident)}
+        />
       </View>
 
       <View style={styles.content}>
-        <View style={styles.titleRow}>
-          <Text style={styles.title} numberOfLines={1}>
-            {title}
-          </Text>
-          <View style={[styles.statusPill, { backgroundColor: status.bg }]}>
-            <Text style={[styles.statusText, { color: status.fg }]}>
-              {status.label}
-            </Text>
-          </View>
-        </View>
+        <Text style={styles.title} numberOfLines={2}>
+          {incident.title}
+        </Text>
+
+        <StatusBadge label={t(badge.label)} variant={badge.variant} size="sm" />
 
         <View style={styles.infoRow}>
           <Ionicons name="location-outline" size={13} color={colors.textSoft} />
@@ -66,73 +58,19 @@ export default function IncidentCard({
           </Text>
         </View>
 
-        <View style={styles.footerRow}>
-          <View style={styles.infoRow}>
-            <Ionicons name="time-outline" size={13} color={colors.textSoft} />
-            <Text style={styles.timeText} numberOfLines={1}>
-              {formatRelativeTime(incident.createdAt)}
-            </Text>
-          </View>
-
-          {!compact ? (
-            <Text style={styles.reportText}>
-              {reportCount || 1} {reportCount === 1 ? "report" : "reports"}
-            </Text>
-          ) : null}
+        <View style={styles.infoRow}>
+          <Ionicons name="time-outline" size={13} color={colors.textSoft} />
+          <Text style={styles.timeText} numberOfLines={1}>
+            {formatRelativeTime(incident.createdAt, t)}
+          </Text>
         </View>
       </View>
 
-      <Ionicons name="chevron-forward" size={18} color={colors.borderStrong} />
+      {onPress ? (
+        <Ionicons name="chevron-forward" size={18} color={colors.textSoft} />
+      ) : null}
     </Pressable>
   );
-}
-
-function getIncidentStatusMeta(incident: IncidentReport) {
-  if (incident.status === "resolved") {
-    return {
-      label: "Resolved",
-      bg: colors.successSoft,
-      fg: colors.successDark,
-    };
-  }
-
-  if (
-    incident.verificationStatus === "pending" ||
-    incident.trustStatus === "questioned" ||
-    (incident.conditionUpdateCount ?? 0) > 0
-  ) {
-    return {
-      label: "Monitoring",
-      bg: colors.warningSoft,
-      fg: colors.warningDark,
-    };
-  }
-
-  return {
-    label: "Active",
-    bg: colors.dangerSoft,
-    fg: colors.dangerDark,
-  };
-}
-
-function formatRelativeTime(date?: Date): string {
-  if (!date) return "Unknown time";
-
-  const diffMs = Date.now() - date.getTime();
-  const diffMinutes = Math.max(1, Math.floor(diffMs / 60000));
-
-  if (diffMinutes < 60) {
-    return `${diffMinutes} minutes ago`;
-  }
-
-  const diffHours = Math.floor(diffMinutes / 60);
-
-  if (diffHours < 24) {
-    return `${diffHours} ${diffHours === 1 ? "hour" : "hours"} ago`;
-  }
-
-  const diffDays = Math.floor(diffHours / 24);
-  return `${diffDays} ${diffDays === 1 ? "day" : "days"} ago`;
 }
 
 const styles = StyleSheet.create({
@@ -149,9 +87,8 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     ...shadow.sm,
   },
-  cardCompact: {
-    minHeight: 82,
-    borderRadius: radius.xl,
+  cardDimmed: {
+    backgroundColor: colors.surfaceMuted,
   },
   cardPressed: {
     opacity: 0.84,
@@ -169,26 +106,10 @@ const styles = StyleSheet.create({
     minWidth: 0,
     gap: 5,
   },
-  titleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
   title: {
-    flex: 1,
-    minWidth: 0,
     fontSize: 14,
     fontWeight: "900",
     color: colors.text,
-  },
-  statusPill: {
-    borderRadius: radius.full,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  statusText: {
-    fontSize: 10,
-    fontWeight: "800",
   },
   infoRow: {
     minWidth: 0,
@@ -201,23 +122,11 @@ const styles = StyleSheet.create({
     minWidth: 0,
     fontSize: 12,
     fontWeight: "700",
-    color: "#31517A",
-  },
-  footerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.sm,
+    color: colors.infoDark,
   },
   timeText: {
     fontSize: 11,
     fontWeight: "600",
-    color: "#8290B6",
-  },
-  reportText: {
-    flexShrink: 0,
-    fontSize: 11,
-    fontWeight: "700",
-    color: "#8290B6",
+    color: colors.textSoft,
   },
 });

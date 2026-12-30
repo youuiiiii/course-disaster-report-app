@@ -39,6 +39,8 @@ export default function ImpactQuestionSelector({
               key={item.value}
               disabled={disabled}
               onPress={() => onToggleAnswer(item.value)}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: active }}
               style={({ pressed }) => [
                 styles.row,
                 active && styles.rowActive,
@@ -55,10 +57,10 @@ export default function ImpactQuestionSelector({
               </View>
 
               <View style={styles.textGroup}>
-                <Text style={styles.label} numberOfLines={1}>
+                <Text style={styles.label}>
                   {t(item.labelKey)}
                 </Text>
-                <Text style={styles.helper} numberOfLines={1}>
+                <Text style={styles.helper}>
                   {t(item.helperKey)}
                 </Text>
               </View>
@@ -67,6 +69,8 @@ export default function ImpactQuestionSelector({
                 name={active ? "toggle" : "toggle-outline"}
                 size={24}
                 color={active ? colors.danger : colors.textSoft}
+                // The icon has its knob on the right, which reads as "on".
+                style={!active && { transform: [{ scaleX: -1 }] }}
               />
             </Pressable>
           );
@@ -127,8 +131,8 @@ const styles = StyleSheet.create({
   },
   helper: {
     marginTop: 1,
-    fontSize: 10,
-    lineHeight: 13,
+    fontSize: 11,
+    lineHeight: 15,
     fontWeight: "600",
     color: colors.textMuted,
   },

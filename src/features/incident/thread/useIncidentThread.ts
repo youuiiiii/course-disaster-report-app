@@ -1,9 +1,10 @@
 import * as Haptics from "expo-haptics";
 import * as Location from "expo-location";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Linking, Platform } from "react-native";
+import { useEffect, useMemo, useState } from "react";
+import { Linking } from "react-native";
 
 import { useAuth } from "../../../contexts/AuthContext";
+import { useI18n } from "../../../i18n";
 import { uploadImageAsync } from "../../../services/cloudinaryService";
 import {
   createIncidentReply,
@@ -13,405 +14,258 @@ import {
   subscribeToIncidentVerifications,
 } from "../../../services/incidentService";
 import type {
+  CommunityUpdateType,
   IncidentAccuracyVote,
   IncidentAccuracyVoteType,
   IncidentReply,
   IncidentReport,
   IncidentVerification,
 } from "../../../types/incident";
-import { getIncidentProximity } from "../../../utils/proximity";
-import {
-  buildAccuracySummary,
-  getAccuracyErrorMessage,
-} from "./incidentThreadHelpers";
-import {
-  pickReplyImageFromGallery,
-  takeReplyImagePhoto,
-} from "./incidentThreadMedia";
-export type VoteFeedbackStatus =
+import { NEAR_INCIDENT_METERS } from "../../../utils/communityRules";
+import { showMessage } from "../../../utils/dialog";
+import { getDistanceInMeters } from "../../../utils/geo";
+import { requestCurrentPosition } from "../../../utils/location";
+import { pickPhotos, takePhoto } from "../../../utils/photos";
+import { useRequireVerifiedEmail } from "../hooks/useRequireVerifiedEmail";
+
+export type NearbyCheckStatus =
   | "idle"
-  | "verifying"
-  | "error_no_permission"
-  | "error_location_off"
-  | "error_too_far"
-  | "error"
+  | "checking"
+  | "no_permission"
+  | "location_off"
+  | "too_far"
+  | "failed"
   | "success";
-type UseIncidentThreadParams = {
-  visible: boolean;
-  incident: IncidentReport | null;
-  onClose: () => void;
-};
 
-export function useIncidentThread({
-  visible,
-  incident,
-  onClose,
-}: UseIncidentThreadParams) {
+const SUCCESS_MESSAGE_MS = 1200;
+
+export function useIncidentThread(incident: IncidentReport | null) {
   const { user } = useAuth();
+  const { t } = useI18n();
+  const requireVerifiedEmail = useRequireVerifiedEmail();
+  const reportId = incident?.id ?? null;
 
-  const [verifications, setVerifications] = useState<IncidentVerification[]>(
-    []
-  );
+  const [verifications, setVerifications] = useState<IncidentVerification[]>([]);
   const [replies, setReplies] = useState<IncidentReply[]>([]);
-  const [accuracyVotes, setAccuracyVotes] = useState<IncidentAccuracyVote[]>(
-    []
-  );
+  const [accuracyVotes, setAccuracyVotes] = useState<IncidentAccuracyVote[]>([]);
+  const [loadingThread, setLoadingThread] = useState(true);
 
   const [replyText, setReplyText] = useState("");
   const [replyImageUri, setReplyImageUri] = useState<string | null>(null);
   const [replyingTo, setReplyingTo] = useState<IncidentReply | null>(null);
-
+  const [updateType, setUpdateType] =
+    useState<CommunityUpdateType>("additional_info");
   const [replySubmitting, setReplySubmitting] = useState(false);
-  const [accuracySubmitting, setAccuracySubmitting] = useState(false);
-  const [loadingThread, setLoadingThread] = useState(false);
+  const [voteSubmitting, setVoteSubmitting] = useState(false);
+  const [nearbyCheck, setNearbyCheck] = useState<NearbyCheckStatus>("idle");
 
-  const [voteFeedbackStatus, setVoteFeedbackStatus] =
-    useState<VoteFeedbackStatus>("idle");
-  const [voteFeedbackMessage, setVoteFeedbackMessage] = useState<
-    string | undefined
-  >();
-
-  const voteCooldownRef = useRef(0);
-
-  const actorKey = user?.uid ?? null;
-
+  // Depends on the id only: the report itself changes with every vote.
   useEffect(() => {
-    if (!visible || !incident) {
-      setVerifications([]);
-      setReplies([]);
-      setAccuracyVotes([]);
-      setReplyText("");
-      setReplyImageUri(null);
-      setReplyingTo(null);
-      setLoadingThread(false);
+    if (!reportId) {
       return;
     }
 
     setLoadingThread(true);
 
-    const unsubscribeVerifications = subscribeToIncidentVerifications(
-      incident.id,
-      (items) => {
-        setVerifications(items);
-      },
-      (error) => {
-        console.error("Thread verifications error:", error);
-      }
-    );
-
-    const unsubscribeReplies = subscribeToIncidentReplies(
-      incident.id,
-      (items) => {
-        setReplies(items);
-        setLoadingThread(false);
-      },
-      (error) => {
-        console.error("Thread replies error:", error);
-        setLoadingThread(false);
-      }
-    );
-
-    const unsubscribeAccuracyVotes = subscribeToIncidentAccuracyVotes(
-      incident.id,
-      (items) => {
-        setAccuracyVotes(items);
-      },
-      (error) => {
-        console.error("Thread accuracy votes error:", error);
-      }
-    );
-
-    return () => {
-      unsubscribeVerifications();
-      unsubscribeReplies();
-      unsubscribeAccuracyVotes();
-    };
-  }, [visible, incident]);
-
-  const isOwnIncident = useMemo(() => {
-    if (!incident || !user) {
-      return false;
-    }
-
-    return incident.reporterUid === user.uid;
-  }, [incident, user]);
-
-  const accuracySummary = useMemo(() => {
-    return buildAccuracySummary(accuracyVotes, actorKey);
-  }, [accuracyVotes, actorKey]);
-
-  const replyIsValid =
-    replyText.trim().length >= 3 || Boolean(replyImageUri);
-
-  const closeThread = () => {
-    setReplyText("");
-    setReplyImageUri(null);
-    setReplyingTo(null);
-    onClose();
-  };
-
-  const pickReplyImage = async () => {
-    if (replySubmitting) {
-      return;
-    }
-
-    const assetUri = await pickReplyImageFromGallery();
-
-    if (assetUri) {
-      setReplyImageUri(assetUri);
-    }
-  };
-
-  const takeReplyPhoto = async () => {
-    if (replySubmitting) {
-      return;
-    }
-
-    const assetUri = await takeReplyImagePhoto();
-
-    if (assetUri) {
-      setReplyImageUri(assetUri);
-    }
-  };
-
-  const removeReplyImage = () => {
-    setReplyImageUri(null);
-  };
-
-  const startReplyTo = (reply: IncidentReply) => {
-    setReplyingTo(reply);
-  };
-
-  const cancelReplyTo = () => {
-    setReplyingTo(null);
-  };
-
-  const submitAccuracy = async (voteType: IncidentAccuracyVoteType) => {
-    try {
-      if (!incident) {
-        return;
-      }
-
-      if (isOwnIncident) {
-        setVoteFeedbackStatus("error");
-        setVoteFeedbackMessage(
-          "Your original report is already counted. Ask another nearby user to confirm it."
-        );
-        return;
-      }
-
-      if (accuracySubmitting) {
-        return;
-      }
-
-      if (accuracySummary.currentUserVote === voteType) {
-        return;
-      }
-
-      const now = Date.now();
-
-      if (now - voteCooldownRef.current < 1000) {
-        return;
-      }
-
-      voteCooldownRef.current = now;
-
-      if (!user?.uid) {
-        setVoteFeedbackStatus("error");
-        setVoteFeedbackMessage("Please log in to rate this report.");
-        return;
-      }
-
-      setAccuracySubmitting(true);
-      setVoteFeedbackMessage(undefined);
-      setVoteFeedbackStatus("verifying");
-
-      const permission = await Location.requestForegroundPermissionsAsync();
-
-      if (permission.status !== "granted") {
-        setVoteFeedbackStatus("error_no_permission");
-        return;
-      }
-
-      const servicesEnabled = await Location.hasServicesEnabledAsync();
-
-      if (!servicesEnabled) {
-        if (Platform.OS === "android") {
-          try {
-            await Location.enableNetworkProviderAsync();
-          } catch {
-            setVoteFeedbackStatus("error_location_off");
-            return;
-          }
-
-          const enabledAfterPrompt = await Location.hasServicesEnabledAsync();
-
-          if (!enabledAfterPrompt) {
-            setVoteFeedbackStatus("error_location_off");
-            return;
-          }
-        } else {
-          setVoteFeedbackStatus("error_location_off");
-          return;
+    const logError = (error: Error) => console.error("Thread error:", error);
+    const unsubscribers = [
+      subscribeToIncidentVerifications(reportId, setVerifications, logError),
+      subscribeToIncidentAccuracyVotes(reportId, setAccuracyVotes, logError),
+      subscribeToIncidentReplies(
+        reportId,
+        (items) => {
+          setReplies(items);
+          setLoadingThread(false);
+        },
+        (error) => {
+          logError(error);
+          setLoadingThread(false);
         }
+      ),
+    ];
+
+    return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
+  }, [reportId]);
+
+  const isOwnIncident = Boolean(user && incident?.reporterUid === user.uid);
+
+  const currentUserVote = useMemo(() => {
+    return (
+      accuracyVotes.find((item) => item.actorKey === user?.uid)?.voteType ?? null
+    );
+  }, [accuracyVotes, user?.uid]);
+
+  // "Safe now" already says something, so it can be sent without a text.
+  const isConditionUpdate = !replyingTo && updateType !== "additional_info";
+  const replyIsValid =
+    replyText.trim().length >= 3 || Boolean(replyImageUri) || isConditionUpdate;
+
+  /** Returns the distance, or null after telling the user what is wrong. */
+  const checkNearby = async (
+    target: IncidentReport
+  ): Promise<{ distance: number; accuracy: number } | null> => {
+    setNearbyCheck("checking");
+
+    if (!(await Location.hasServicesEnabledAsync())) {
+      setNearbyCheck("location_off");
+      return null;
+    }
+
+    const position = await requestCurrentPosition();
+
+    if (!position) {
+      setNearbyCheck("no_permission");
+      return null;
+    }
+
+    const distance = Math.round(getDistanceInMeters(position, target));
+
+    if (distance > NEAR_INCIDENT_METERS) {
+      setNearbyCheck("too_far");
+      return null;
+    }
+
+    return { distance, accuracy: Math.round(position.accuracyMeters ?? 0) };
+  };
+
+  const showSuccess = () => {
+    setNearbyCheck("success");
+    setTimeout(() => {
+      setNearbyCheck((current) => (current === "success" ? "idle" : current));
+    }, SUCCESS_MESSAGE_MS);
+    Haptics.selectionAsync().catch(() => {});
+  };
+
+  const submitVote = async (voteType: IncidentAccuracyVoteType) => {
+    if (
+      !incident ||
+      !user ||
+      isOwnIncident ||
+      voteSubmitting ||
+      currentUserVote === voteType
+    ) {
+      return;
+    }
+
+    try {
+      setVoteSubmitting(true);
+
+      if (!(await requireVerifiedEmail())) {
+        return;
       }
 
-      const currentLocation = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced,
-      });
+      const nearby = await checkNearby(incident);
 
-      const proximity = getIncidentProximity({
-        userLocation: {
-          latitude: currentLocation.coords.latitude,
-          longitude: currentLocation.coords.longitude,
-        },
-        incidentLocation: {
-          latitude: incident.latitude,
-          longitude: incident.longitude,
-        },
-      });
-
-      if (proximity.proximityStatus !== "near_incident") {
-        setVoteFeedbackStatus("error_too_far");
+      if (!nearby) {
         return;
       }
 
       await submitIncidentAccuracyVote({
         reportId: incident.id,
         voteType,
-        proximityStatus: proximity.proximityStatus,
-        distanceFromIncidentMeters: proximity.distanceFromIncidentMeters,
-        locationAccuracyMeters:
-          typeof currentLocation.coords.accuracy === "number"
-            ? Math.round(currentLocation.coords.accuracy)
-            : 0,
+        proximityStatus: "near_incident",
+        distanceFromIncidentMeters: nearby.distance,
+        locationAccuracyMeters: nearby.accuracy,
         actorKey: user.uid,
       });
 
-      setVoteFeedbackStatus("success");
-
-      setTimeout(() => {
-        setVoteFeedbackStatus("idle");
-      }, 650);
-
-      Haptics.selectionAsync().catch(() => {});
+      showSuccess();
     } catch (error) {
-      setVoteFeedbackStatus("error");
-      setVoteFeedbackMessage(
-        getAccuracyErrorMessage(error)
-      );
+      console.error("Vote error:", error);
+      setNearbyCheck("failed");
     } finally {
-      setAccuracySubmitting(false);
+      setVoteSubmitting(false);
     }
   };
 
   const submitReply = async () => {
+    if (!incident || !user || !replyIsValid || replySubmitting) {
+      return;
+    }
+
     try {
-      if (!incident) {
-        return;
-      }
-
-      if (!user?.uid) {
-        return;
-      }
-
-      const cleanReply = replyText.trim();
-      const fallbackReply = replyingTo
-        ? "Shared an image."
-        : "Shared an image.";
-      const replyMessage =
-        cleanReply.length >= 3 ? cleanReply : replyImageUri ? fallbackReply : "";
-
-      if (replyMessage.length < 3) {
-        return;
-      }
-
       setReplySubmitting(true);
 
-      const uploadedImageUrl = replyImageUri
-        ? await uploadImageAsync(replyImageUri, "incident-images")
-        : null;
+      if (isConditionUpdate) {
+        if (
+          !(await requireVerifiedEmail()) ||
+          !(await checkNearby(incident))
+        ) {
+          return;
+        }
+      }
 
-      const parentReplyId = replyingTo?.parentReplyId
-        ? replyingTo.parentReplyId
-        : replyingTo?.id ?? null;
+      const text = replyText.trim();
+      const fallbackText = isConditionUpdate
+        ? t(`thread.update.${updateType}.label`)
+        : t("incident.replyComposer.photoOnly");
 
       await createIncidentReply({
         reportId: incident.id,
-        message: replyMessage,
-        imageUri: uploadedImageUrl,
-        parentReplyId,
+        message: text.length >= 3 ? text : fallbackText,
+        imageUri: replyImageUri
+          ? await uploadImageAsync(replyImageUri, "incident-images")
+          : null,
+        // Replies are one level deep, so answering a reply answers its parent.
+        parentReplyId: replyingTo?.parentReplyId ?? replyingTo?.id ?? null,
         replyToUserName: replyingTo?.userName ?? null,
-        updateType: "additional_info",
-        userName: user.displayName ?? "Anonymous",
+        updateType: isConditionUpdate ? updateType : "additional_info",
+        userName: user.displayName,
         actorKey: user.uid,
       });
 
       setReplyText("");
       setReplyImageUri(null);
       setReplyingTo(null);
+      setUpdateType("additional_info");
 
-      Haptics.selectionAsync().catch(() => {});
+      if (isConditionUpdate) {
+        showSuccess();
+      }
     } catch (error) {
-      console.error("Submit reply error:", error);
-      Alert.alert(
-        "Could Not Send Update",
-        error instanceof Error
-          ? error.message
-          : "Something went wrong while sending the update."
+      console.error("Reply error:", error);
+      setNearbyCheck("idle");
+      showMessage(
+        t("incident.replyComposer.failed.title"),
+        t("incident.replyComposer.failed.message")
       );
     } finally {
       setReplySubmitting(false);
     }
   };
 
-  const closeVoteFeedback = () => {
-    if (voteFeedbackStatus === "verifying") {
-      return;
-    }
-
-    setVoteFeedbackStatus("idle");
-    setVoteFeedbackMessage(undefined);
-  };
-
-  const openLocationSettings = () => {
-    Linking.openSettings().catch(() => {
-      setVoteFeedbackStatus("error");
-      setVoteFeedbackMessage("Could not open location settings.");
-    });
-  };
-
   return {
     verifications,
     replies,
-    accuracyVotes,
-    accuracySummary,
+    loadingThread,
+    isOwnIncident,
+
+    currentUserVote,
+    voteSubmitting,
+    submitVote,
 
     replyText,
     setReplyText,
     replyImageUri,
+    setReplyImageUri,
     replyingTo,
-    replySubmitting,
+    setReplyingTo,
+    updateType,
+    setUpdateType,
     replyIsValid,
-
-    accuracySubmitting,
-    loadingThread,
-    isOwnIncident,
-
-    voteFeedbackStatus,
-    voteFeedbackMessage,
-
-    closeThread,
+    replySubmitting,
     submitReply,
-    submitAccuracy,
+    takeReplyPhoto: async () => {
+      setReplyImageUri((await takePhoto(t)) ?? replyImageUri);
+    },
+    pickReplyPhoto: async () => {
+      setReplyImageUri((await pickPhotos(t))[0] ?? replyImageUri);
+    },
 
-    pickReplyImage,
-    takeReplyPhoto,
-    removeReplyImage,
-    startReplyTo,
-    cancelReplyTo,
-
-    closeVoteFeedback,
-    openLocationSettings,
+    nearbyCheck,
+    closeNearbyCheck: () => setNearbyCheck("idle"),
+    openSettings: () => {
+      Linking.openSettings().catch(() => {});
+    },
   };
 }

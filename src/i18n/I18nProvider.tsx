@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 
 import {
   DEFAULT_LANGUAGE,
+  getDeviceLanguage,
   LANGUAGE_OPTIONS,
   translations,
   type LanguageCode,
@@ -49,11 +50,11 @@ export function I18nProvider({ children }: I18nProviderProps) {
     const loadLanguage = async () => {
       const storedLanguage = await AsyncStorage.getItem(LANGUAGE_STORAGE_KEY);
 
-      if (!active || !isLanguageCode(storedLanguage)) {
-        return;
+      if (active) {
+        setLanguageState(
+          isLanguageCode(storedLanguage) ? storedLanguage : getDeviceLanguage()
+        );
       }
-
-      setLanguageState(storedLanguage);
     };
 
     void loadLanguage();
