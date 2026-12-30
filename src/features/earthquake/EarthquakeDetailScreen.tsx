@@ -447,7 +447,7 @@ const styles = StyleSheet.create({
     minWidth: 58,
     fontSize: 15,
     fontWeight: "900",
-    color: colors.danger,
+    color: colors.dangerDark,
   },
   listContent: {
     flex: 1,

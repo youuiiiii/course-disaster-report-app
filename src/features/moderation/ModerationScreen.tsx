@@ -1,15 +1,14 @@
-import { Ionicons } from "@expo/vector-icons";
 import { type Href, useRouter } from "expo-router";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 
 import AppButton from "../../components/ui/AppButton";
-import AppCard from "../../components/ui/AppCard";
 import AppScreen from "../../components/ui/AppScreen";
+import BackButton from "../../components/ui/BackButton";
 import EmptyState from "../../components/ui/EmptyState";
 import LoadingState from "../../components/ui/LoadingState";
+import Notice from "../../components/ui/Notice";
 import SectionHeader from "../../components/ui/SectionHeader";
-import StatusBadge from "../../components/ui/StatusBadge";
-import { colors } from "../../theme/colors";
+import { useI18n } from "../../i18n";
 import { FlaggedReportCard } from "./components/FlaggedReportCard";
 import { ModerationTicketCard } from "./components/ModerationTicketCard";
 import { useModerationScreen } from "./hooks/useModerationScreen";
@@ -19,135 +18,111 @@ const HOME_ROUTE = "/(tabs)" as Href;
 
 export default function ModerationScreen() {
   const router = useRouter();
+  const { t } = useI18n();
   const {
-    user,
     isModerator,
     checkingAccess,
-    loading,
-    errorMessage,
+    loadingTickets,
+    failed,
     contentReports,
     flaggedReports,
-    settleFlaggedReport,
     incidentById,
-    selectedTicketId,
-    moderationReason,
-    setModerationReason,
-    handleDismiss,
-    handleHide,
+    busyId,
+    dismissTicket,
+    hideTicketReport,
+    settleFlaggedReport,
   } = useModerationScreen();
 
   if (checkingAccess) {
     return (
       <AppScreen scroll={false} contentContainerStyle={styles.centerContent}>
-        <LoadingState message="Checking moderator access..." />
+        <LoadingState message={t("moderation.checking")} />
       </AppScreen>
     );
   }
 
-  if (!user || !isModerator) {
+  if (!isModerator) {
     return (
       <AppScreen contentContainerStyle={styles.content}>
-        <AppCard style={styles.accessCard}>
-          <Ionicons name="lock-closed" size={32} color={colors.danger} />
-
-          <Text style={styles.accessTitle}>Moderator Access Required</Text>
-
-          <Text style={styles.accessDescription}>
-            This page is only for moderators who review community content.
-          </Text>
-
-          <AppButton
-            title="Back to Home"
-            variant="secondary"
-            size="md"
-            onPress={() => router.replace(HOME_ROUTE)}
-          />
-        </AppCard>
+        <EmptyState
+          iconName="lock-closed"
+          title={t("moderation.locked.title")}
+          message={t("moderation.locked.message")}
+        />
+        <AppButton
+          title={t("tabs.home")}
+          variant="secondary"
+          onPress={() => router.replace(HOME_ROUTE)}
+        />
       </AppScreen>
     );
   }
 
   return (
     <AppScreen contentContainerStyle={styles.content}>
-      <View style={styles.header}>
-        <StatusBadge label="Moderator" variant="info" size="sm" />
+      <BackButton />
 
-        <Text style={styles.title}>Moderation Queue</Text>
+      <SectionHeader
+        title={t("moderation.title")}
+        subtitle={t("moderation.subtitle")}
+      />
 
-        <Text style={styles.subtitle}>
-          Review community content reports. Hide only content that is clearly
-          problematic.
-        </Text>
-      </View>
-
-      {errorMessage ? (
-        <AppCard variant="muted" style={styles.errorCard}>
-          <Ionicons name="warning" size={18} color={colors.danger} />
-          <Text style={styles.errorText}>{errorMessage}</Text>
-        </AppCard>
+      {failed ? (
+        <Notice
+          iconName="warning"
+          tone="danger"
+          message={t("moderation.loadFailed")}
+        />
       ) : null}
 
       {flaggedReports.length > 0 ? (
         <View style={styles.section}>
           <SectionHeader
-            title="Voted Down"
-            subtitle="Hidden from everyone until you restore or hide them."
+            title={t("moderation.flagged.title")}
+            subtitle={t("moderation.flagged.subtitle")}
           />
 
-          <View style={styles.ticketList}>
-            {flaggedReports.map((incident) => (
-              <FlaggedReportCard
-                key={incident.id}
-                incident={incident}
-                busy={selectedTicketId === incident.id}
-                onRestore={() => settleFlaggedReport(incident, "restore")}
-                onHide={() => settleFlaggedReport(incident, "hide")}
-              />
-            ))}
-          </View>
+          {flaggedReports.map((incident) => (
+            <FlaggedReportCard
+              key={incident.id}
+              incident={incident}
+              busy={busyId === incident.id}
+              onRestore={() => settleFlaggedReport(incident, "restore")}
+              onHide={() => settleFlaggedReport(incident, "hide")}
+            />
+          ))}
         </View>
       ) : null}
 
       <View style={styles.section}>
         <SectionHeader
-          title="Open Tickets"
-          subtitle={`${contentReports.length} content reports need review.`}
+          title={t("moderation.tickets.title")}
+          subtitle={t("moderation.tickets.subtitle", {
+            count: contentReports.length,
+          })}
         />
 
-        {loading ? (
-          <AppCard style={styles.loadingCard}>
-            <LoadingState message="Loading moderation queue..." />
-          </AppCard>
+        {loadingTickets ? (
+          <LoadingState message={t("moderation.loading")} />
         ) : null}
 
-        {!loading && contentReports.length === 0 ? (
+        {!loadingTickets && contentReports.length === 0 && !failed ? (
           <EmptyState
             iconName="shield-checkmark-outline"
-            title="Queue empty"
-            message="No content reports need review right now."
+            title={t("moderation.empty.title")}
           />
         ) : null}
 
-        {!loading && contentReports.length > 0 ? (
-          <View style={styles.ticketList}>
-            {contentReports.map((ticket) => {
-              const incident = incidentById[ticket.reportId];
-
-              return (
-                <ModerationTicketCard
-                  key={ticket.id}
-                  ticket={ticket}
-                  incident={incident}
-                  busy={selectedTicketId === ticket.id}
-                  reasonValue={moderationReason}
-                  onChangeReason={setModerationReason}
-                  onDismiss={() => handleDismiss(ticket)}
-                  onHide={() => handleHide(ticket)}
-                />
-              );
-            })}
-          </View>
-        ) : null}
+        {contentReports.map((ticket) => (
+          <ModerationTicketCard
+            key={ticket.id}
+            ticket={ticket}
+            incident={incidentById.get(ticket.reportId)}
+            busy={busyId === ticket.id}
+            onDismiss={() => dismissTicket(ticket)}
+            onHide={(reason) => hideTicketReport(ticket, reason)}
+          />
+        ))}
       </View>
     </AppScreen>
   );

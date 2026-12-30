@@ -1,23 +1,14 @@
-const appJson = require("./app.json");
-
 const googleMapsAndroidApiKey =
   process.env.EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY?.trim();
 
-const config = {
-  ...appJson.expo,
-  android: {
-    ...appJson.expo.android,
-  },
+/** Everything else comes from app.json. */
+module.exports = ({ config }) => {
+  if (googleMapsAndroidApiKey) {
+    config.android.config = {
+      ...config.android.config,
+      googleMaps: { apiKey: googleMapsAndroidApiKey },
+    };
+  }
+
+  return config;
 };
-
-if (googleMapsAndroidApiKey) {
-  config.android.config = {
-    ...config.android.config,
-    googleMaps: {
-      ...config.android.config?.googleMaps,
-      apiKey: googleMapsAndroidApiKey,
-    },
-  };
-}
-
-module.exports = config;
