@@ -170,7 +170,6 @@ export const createIncidentReport = async (
     address: normalizeNullableString(payload.address),
     reportedBy: normalizeNullableString(payload.reportedBy) ?? "Anonymous",
     reporterUid: normalizeNullableString(payload.reporterUid),
-    reporterEmail: normalizeNullableString(payload.reporterEmail),
     locationAccuracyMeters,
     locationSource,
     reportedFromLatitude,
@@ -199,6 +198,7 @@ export const createIncidentReport = async (
     latestCommunityUpdateAt: null,
     latestAccuracyVoteAt: null,
     conditionUpdateCount: 0,
+    clearedBy: [],
 
     resolvedImageUri: null,
     resolutionNote: null,

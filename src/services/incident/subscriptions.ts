@@ -75,6 +75,32 @@ export const subscribeToIncidents = (
   );
 };
 
+/** Reports the community voted down. Only moderators may read these. */
+export const subscribeToFlaggedIncidents = (
+  onSuccess: (reports: IncidentReport[]) => void,
+  onError?: (error: Error) => void
+) => {
+  const flaggedQuery = query(
+    collection(db, REPORTS_COLLECTION),
+    where("moderationStatus", "==", "under_review"),
+    orderBy("createdAt", "desc")
+  );
+
+  return onSnapshot(
+    flaggedQuery,
+    (snapshot) => {
+      onSuccess(
+        snapshot.docs
+          .map(mapIncidentDocument)
+          .filter((report): report is IncidentReport => report !== null)
+      );
+    },
+    (error) => {
+      onError?.(error);
+    }
+  );
+};
+
 export const subscribeToIncident = (
   reportId: string,
   onSuccess: (report: IncidentReport | null) => void,

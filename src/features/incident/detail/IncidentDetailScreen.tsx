@@ -13,7 +13,7 @@ import { useAuth } from "../../../contexts/AuthContext";
 import { useI18n } from "../../../i18n";
 import { createIncidentContentReport, subscribeToIncident } from "../../../services/incidentService";
 import { colors } from "../../../theme/colors";
-import { radius, shadow, spacing } from "../../../theme/layout";
+import { radius, spacing } from "../../../theme/layout";
 import type {
   IncidentContentReportReason,
   IncidentReport,
@@ -172,8 +172,7 @@ export default function IncidentDetailScreen() {
         reason: selectedReason,
         note: reportNote,
         actorKey,
-        userName: user.displayName ?? user.email ?? "Anonymous",
-        userEmail: user.email ?? null,
+        userName: user.displayName ?? "Anonymous",
       });
 
       setReportModalVisible(false);

@@ -7,6 +7,7 @@ import { radius, spacing } from "../../../theme/layout";
 import type { IncidentReport } from "../../../types/incident";
 import IncidentImageGallery from "../components/IncidentImageGallery";
 import { formatIncidentDate } from "./threadLabels";
+import { useI18n } from "../../../i18n";
 
 type IncidentOverviewCardProps = {
   incident: IncidentReport;
@@ -15,8 +16,6 @@ type IncidentOverviewCardProps = {
   onOpenVerify?: (incident: IncidentReport) => void;
   onOpenResolve?: (incident: IncidentReport) => void;
 };
-
-import { useI18n } from "../../../i18n";
 
 export default function IncidentOverviewCard({
   incident,

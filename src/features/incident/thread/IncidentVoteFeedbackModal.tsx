@@ -10,7 +10,6 @@ import {
 import AppButton from "../../../components/ui/AppButton";
 import { colors } from "../../../theme/colors";
 import { radius, shadow, spacing } from "../../../theme/layout";
-import { typography } from "../../../theme/typography";
 import { useI18n } from "../../../i18n";
 import type { VoteFeedbackStatus } from "./useIncidentThread";
 

@@ -11,6 +11,12 @@ export const en = {
   "tabs.incidents": "Incidents",
   "tabs.profile": "Profile",
 
+  "report.details.note": "Note (optional)",
+  "report.details.placeholder": "For example: a fallen tree is blocking the main road...",
+  "report.details.tipsTitle": "What to write",
+  "report.details.tip1": "• Details help the people who respond.",
+  "report.details.tip2": "• Mention anyone hurt and any road that is blocked.",
+  "report.details.tip3": "• Skip this part if the situation is urgent.",
   "report.header.badge": "Community Report",
   "report.header.title": "Report Incident",
   "report.header.subtitle":
@@ -288,7 +294,6 @@ export const en = {
   "auth.emailPlaceholder": "Enter your email",
   "auth.password": "Password",
   "auth.passwordPlaceholder": "Enter your password",
-  "auth.rememberMe": "Remember me",
   "auth.forgotPassword": "Forgot Password?",
   "auth.continueWithGoogle": "Continue with Google",
   "auth.continueWithApple": "Continue with Apple",
@@ -316,7 +321,9 @@ export const en = {
   "auth.welcomeDesc": "Helping you monitor situations and stay cautious anywhere.",
   "auth.createAccount": "Create an account",
   "auth.successTitle": "Your account was successfully created!",
-  "auth.successDesc": "Only one step to explore safety situation. Log in to start using SIGAP.",
+  "auth.successDesc": "We sent a link to {email}. Open it to confirm your email address.",
+  "auth.createPassword": "Create a password",
+  "auth.createPasswordDesc": "You will use this to log in.",
   "auth.legalText": "By using SIGAP, you agree to the Terms and Privacy Policy.",
 
   // Home Screen

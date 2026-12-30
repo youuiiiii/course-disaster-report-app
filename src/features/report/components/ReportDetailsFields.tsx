@@ -22,8 +22,8 @@ export default function ReportDetailsFields({
   return (
     <View style={styles.section}>
       <SectionHeader
-        title="Detail Tambahan"
-        subtitle="Berikan informasi lebih spesifik jika diperlukan."
+        title={t("report.details.title")}
+        subtitle={t("report.details.subtitle")}
       />
 
       {/* Description Field */}
@@ -31,7 +31,7 @@ export default function ReportDetailsFields({
         <View style={styles.labelRow}>
           <View style={styles.iconLabel}>
             <Ionicons name="chatbox-ellipses-outline" size={16} color={colors.primary} />
-            <Text style={styles.labelText}>Catatan (Opsional)</Text>
+            <Text style={styles.labelText}>{t("report.details.note")}</Text>
           </View>
           <Text style={[styles.charCounter, description.length > 500 && styles.charWarning]}>
             {description.length}/500
@@ -41,7 +41,7 @@ export default function ReportDetailsFields({
           value={description}
           onChangeText={onChangeDescription}
           editable={!disabled}
-          placeholder="Misal: Ada pohon tumbang yang menutupi jalan utama..."
+          placeholder={t("report.details.placeholder")}
           placeholderTextColor={colors.textSoft}
           multiline
           maxLength={500}
@@ -54,12 +54,12 @@ export default function ReportDetailsFields({
       <View style={styles.infoCard}>
         <View style={styles.infoTitleRow}>
           <Ionicons name="information-circle" size={18} color={colors.warning} />
-          <Text style={styles.infoTitle}>Panduan Pelaporan Darurat</Text>
+          <Text style={styles.infoTitle}>{t("report.details.tipsTitle")}</Text>
         </View>
         <View style={styles.infoBody}>
-          <Text style={styles.infoItem}>• Detail yang lengkap membantu tim respons.</Text>
-          <Text style={styles.infoItem}>• Tuliskan korban atau jalanan yang terpengaruh bila ada.</Text>
-          <Text style={styles.infoItem}>• Abaikan bagian ini jika situasi mendesak.</Text>
+          <Text style={styles.infoItem}>{t("report.details.tip1")}</Text>
+          <Text style={styles.infoItem}>{t("report.details.tip2")}</Text>
+          <Text style={styles.infoItem}>{t("report.details.tip3")}</Text>
         </View>
       </View>
     </View>

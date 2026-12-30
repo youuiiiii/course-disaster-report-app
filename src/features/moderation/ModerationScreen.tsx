@@ -10,6 +10,7 @@ import LoadingState from "../../components/ui/LoadingState";
 import SectionHeader from "../../components/ui/SectionHeader";
 import StatusBadge from "../../components/ui/StatusBadge";
 import { colors } from "../../theme/colors";
+import { FlaggedReportCard } from "./components/FlaggedReportCard";
 import { ModerationTicketCard } from "./components/ModerationTicketCard";
 import { useModerationScreen } from "./hooks/useModerationScreen";
 import { moderationStyles as styles } from "./moderationStyles";
@@ -25,6 +26,8 @@ export default function ModerationScreen() {
     loading,
     errorMessage,
     contentReports,
+    flaggedReports,
+    settleFlaggedReport,
     incidentById,
     selectedTicketId,
     moderationReason,
@@ -82,6 +85,27 @@ export default function ModerationScreen() {
           <Ionicons name="warning" size={18} color={colors.danger} />
           <Text style={styles.errorText}>{errorMessage}</Text>
         </AppCard>
+      ) : null}
+
+      {flaggedReports.length > 0 ? (
+        <View style={styles.section}>
+          <SectionHeader
+            title="Voted Down"
+            subtitle="Hidden from everyone until you restore or hide them."
+          />
+
+          <View style={styles.ticketList}>
+            {flaggedReports.map((incident) => (
+              <FlaggedReportCard
+                key={incident.id}
+                incident={incident}
+                busy={selectedTicketId === incident.id}
+                onRestore={() => settleFlaggedReport(incident, "restore")}
+                onHide={() => settleFlaggedReport(incident, "hide")}
+              />
+            ))}
+          </View>
+        </View>
       ) : null}
 
       <View style={styles.section}>

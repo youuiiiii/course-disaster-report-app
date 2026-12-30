@@ -129,21 +129,21 @@ export function ModerationTicketCard({
                   {confidence.reviewDescription}
                 </Text>
                 <View style={styles.progressBarRow}>
-                  <Text style={styles.progressLabel}>📍 Lokasi</Text>
+                  <Text style={styles.progressLabel}>Location</Text>
                   <View style={styles.progressTrack}>
                     <View style={[styles.progressFill, { width: `${confidence.components.location.score}%`, backgroundColor: colors.success }]} />
                   </View>
                   <Text style={styles.progressValue}>{confidence.components.location.score}%</Text>
                 </View>
                 <View style={styles.progressBarRow}>
-                  <Text style={styles.progressLabel}>👥 Komunitas</Text>
+                  <Text style={styles.progressLabel}>Community</Text>
                   <View style={styles.progressTrack}>
                     <View style={[styles.progressFill, { width: `${confidence.components.community.score}%`, backgroundColor: colors.info }]} />
                   </View>
                   <Text style={styles.progressValue}>{confidence.components.community.score}%</Text>
                 </View>
                 <View style={styles.progressBarRow}>
-                  <Text style={styles.progressLabel}>📸 Bukti</Text>
+                  <Text style={styles.progressLabel}>Evidence</Text>
                   <View style={styles.progressTrack}>
                     <View style={[styles.progressFill, { width: `${confidence.components.evidence.score}%`, backgroundColor: colors.warning }]} />
                   </View>

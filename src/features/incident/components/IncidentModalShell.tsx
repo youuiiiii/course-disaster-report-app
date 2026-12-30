@@ -12,7 +12,6 @@ import {
 
 import { colors } from "../../../theme/colors";
 import { radius, shadow, spacing } from "../../../theme/layout";
-import { typography } from "../../../theme/typography";
 
 type IncidentModalShellProps = {
   visible: boolean;

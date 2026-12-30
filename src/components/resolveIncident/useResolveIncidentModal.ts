@@ -205,7 +205,7 @@ export function useResolveIncidentModal({
         reportId: incident.id,
         resolvedImageUri: uploadedImageUrl,
         resolutionNote: resolutionNote.trim(),
-        resolvedBy: user?.displayName ?? user?.email ?? user?.uid,
+        resolvedBy: user?.displayName ?? null,
         resolvedByActorKey: actorKey,
       });
 

@@ -1,4 +1,4 @@
-import { type Href, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert } from "react-native";
 
@@ -297,9 +297,8 @@ export const useReportForm = (options?: { onSuccess?: () => void; initialKind?: 
         reportedFromLongitude: currentReporterLocation.longitude,
         locationAccuracyMeters: currentReporterLocation.accuracyMeters,
         address: null,
-        reportedBy: user.displayName || user.email || "Anonymous",
+        reportedBy: user.displayName || "Anonymous",
         reporterUid: user.uid,
-        reporterEmail: user.email ?? null,
       });
 
       if (options?.onSuccess) {

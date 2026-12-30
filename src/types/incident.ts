@@ -189,7 +189,6 @@ export type IncidentReport = {
   address?: string | null;
   reportedBy?: string | null;
   reporterUid?: string | null;
-  reporterEmail?: string | null;
   locationAccuracyMeters?: number | null;
   locationSource?: ReportLocationSource | null;
   reportedFromLatitude?: number | null;
@@ -215,6 +214,7 @@ export type IncidentReport = {
   latestCommunityUpdateType?: CommunityUpdateType | null;
   latestCommunityUpdateAt?: Date;
   conditionUpdateCount?: number;
+  clearedBy?: string[];
   resolvedImageUri?: string | null;
   resolutionNote?: string | null;
   resolvedBy?: string | null;
@@ -232,7 +232,6 @@ export type IncidentVerification = {
   latitude: number;
   longitude: number;
   userName?: string | null;
-  userEmail?: string | null;
   actorKey: string;
   createdAt?: Date;
 };
@@ -247,7 +246,6 @@ export type IncidentReply = {
   updateType?: CommunityUpdateType;
   moderationStatus?: ModerationStatus;
   userName?: string | null;
-  userEmail?: string | null;
   actorKey: string;
   createdAt?: Date;
 };
@@ -287,7 +285,6 @@ export type CreateIncidentPayload = {
   address?: string | null;
   reportedBy?: string | null;
   reporterUid?: string | null;
-  reporterEmail?: string | null;
   locationAccuracyMeters?: number | null;
   locationSource?: ReportLocationSource;
   reportedFromLatitude?: number | null;
@@ -303,7 +300,6 @@ export type CreateIncidentVerificationPayload = {
   latitude: number;
   longitude: number;
   userName?: string | null;
-  userEmail?: string | null;
   actorKey: string;
 };
 
@@ -315,7 +311,6 @@ export type CreateIncidentReplyPayload = {
   replyToUserName?: string | null;
   updateType?: CommunityUpdateType;
   userName?: string | null;
-  userEmail?: string | null;
   actorKey: string;
 };
 

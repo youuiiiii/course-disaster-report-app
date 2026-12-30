@@ -126,8 +126,7 @@ export default function IncidentThreadModal({
         reason: selectedReason,
         note: reportNote,
         actorKey,
-        userName: user.displayName ?? user.email ?? "Anonymous",
-        userEmail: user.email ?? null,
+        userName: user.displayName ?? "Anonymous",
       });
 
       setReportModalVisible(false);

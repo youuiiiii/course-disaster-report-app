@@ -24,6 +24,17 @@ import { radius } from "@/theme/layout";
 const HOME_ROUTE = "/(tabs)" as Href;
 const REGISTER_ROUTE = "/register" as Href;
 
+const isWrongCredentials = (error: unknown) => {
+  const code = (error as { code?: string } | null)?.code ?? "";
+
+  return [
+    "auth/invalid-credential",
+    "auth/wrong-password",
+    "auth/user-not-found",
+    "auth/invalid-email",
+  ].includes(code);
+};
+
 export default function LoginScreen() {
   const router = useRouter();
   const { t } = useI18n();
@@ -38,7 +49,6 @@ export default function LoginScreen() {
   // Form States
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [rememberMe, setRememberMe] = useState(false);
   const [forgotEmail, setForgotEmail] = useState("");
 
   // Input Focus States
@@ -76,9 +86,9 @@ export default function LoginScreen() {
     } catch (error) {
       console.error("Login failed:", error);
       setLoginError(
-        error instanceof Error
-          ? "Old Email or password incorrect to continue"
-          : "An unexpected login error occurred. Please try again."
+        isWrongCredentials(error)
+          ? "Wrong email or password."
+          : "Could not log in. Check your connection and try again."
       );
     } finally {
       setSubmitting(false);
@@ -216,21 +226,6 @@ export default function LoginScreen() {
                     />
                   </Pressable>
                 </View>
-              </View>
-
-              {/* Remember Me */}
-              <View style={styles.optionRow}>
-                <Pressable
-                  onPress={() => setRememberMe(!rememberMe)}
-                  style={styles.checkboxWrapper}
-                >
-                  <Ionicons
-                    name={rememberMe ? "checkbox" : "square-outline"}
-                    size={20}
-                    color={rememberMe ? colors.primary : colors.border}
-                  />
-                  <Text style={styles.checkboxText}>{t("auth.rememberMe")}</Text>
-                </Pressable>
               </View>
 
               {/* Login Error Banner */}
@@ -501,22 +496,6 @@ const styles = StyleSheet.create({
   },
 
   /* ---------- Options Row ---------- */
-  optionRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginTop: 4,
-  },
-  checkboxWrapper: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  checkboxText: {
-    fontSize: 13,
-    fontWeight: "500",
-    color: colors.textMuted,
-  },
   forgotLink: {
     fontSize: 12,
     fontWeight: "700",

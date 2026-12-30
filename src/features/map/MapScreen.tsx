@@ -66,7 +66,6 @@ export default function MapScreen() {
   const {
     reports,
     filteredReports,
-    nearestIncident,
     loadingReports,
     reportsErrorMessage,
   } = useMapIncidents({

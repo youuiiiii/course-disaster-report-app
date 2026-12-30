@@ -133,12 +133,7 @@ export function useIncidentThread({
       return false;
     }
 
-    return (
-      incident.reporterUid === user.uid ||
-      incident.reporterEmail === user.email ||
-      incident.reportedBy === user.displayName ||
-      incident.reportedBy === user.email
-    );
+    return incident.reporterUid === user.uid;
   }, [incident, user]);
 
   const accuracySummary = useMemo(() => {
@@ -346,10 +341,9 @@ export function useIncidentThread({
         message: replyMessage,
         imageUri: uploadedImageUrl,
         parentReplyId,
-        replyToUserName: replyingTo?.userName ?? replyingTo?.userEmail ?? null,
+        replyToUserName: replyingTo?.userName ?? null,
         updateType: "additional_info",
-        userName: user.displayName ?? user.email ?? "Anonymous",
-        userEmail: user.email ?? null,
+        userName: user.displayName ?? "Anonymous",
         actorKey: user.uid,
       });
 

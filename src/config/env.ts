@@ -10,8 +10,7 @@ type EnvKey =
   | "EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY"
   | "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID"
   | "EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID"
-  | "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID"
-  | "EXPO_PUBLIC_MODERATOR_EMAILS";
+  | "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID";
 
 const readRequiredEnv = (key: EnvKey, value: string | undefined): string => {
   const trimmedValue = value?.trim();
@@ -76,10 +75,3 @@ export const googleAuthClientIds = {
   android: readOptionalEnv(process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID),
   ios: readOptionalEnv(process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID),
 };
-
-export const demoModeratorEmails = (
-  readOptionalEnv(process.env.EXPO_PUBLIC_MODERATOR_EMAILS) ?? ""
-)
-  .split(",")
-  .map((item) => item.trim().toLowerCase())
-  .filter(Boolean);

@@ -114,7 +114,6 @@ export const createIncidentVerification = async (
       latitude: payload.latitude,
       longitude: payload.longitude,
       userName: normalizeNullableString(payload.userName) ?? "Anonymous",
-      userEmail: normalizeNullableString(payload.userEmail),
       actorKey,
       createdAt: serverTimestamp(),
     });
@@ -124,6 +123,7 @@ export const createIncidentVerification = async (
       verificationCount: nextVerificationCount,
       disputeCount: nextDisputeCount,
       evidenceCount: currentEvidenceCount + 1,
+      latestVerificationId: verificationRef.id,
       latestActivityAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };

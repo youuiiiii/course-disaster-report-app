@@ -104,7 +104,7 @@ const QUICK_ACTIONS: QuickAction[] = [
 export default function HomeScreen() {
   const router = useRouter();
   const { user } = useAuth();
-  const { t, language } = useI18n();
+  const { t } = useI18n();
   const [sosVisible, setSosVisible] = useState(false);
   const [incidents, setIncidents] = useState<IncidentReport[]>([]);
   const [loading, setLoading] = useState(true);
@@ -396,34 +396,6 @@ export default function HomeScreen() {
   );
 }
 
-type HeaderIconButtonProps = {
-  iconName: AppIconName;
-  badgeCount?: number;
-  onPress: () => void;
-};
-
-function HeaderIconButton({
-  iconName,
-  badgeCount = 0,
-  onPress,
-}: HeaderIconButtonProps) {
-  const visibleBadgeCount = Math.min(badgeCount, 9);
-
-  return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [styles.headerIconButton, pressed && styles.pressed]}
-    >
-      <Ionicons name={iconName} size={22} color={colors.textInverse} />
-      {badgeCount > 0 ? (
-        <View style={styles.headerBadge}>
-          <Text style={styles.headerBadgeText}>{visibleBadgeCount}</Text>
-        </View>
-      ) : null}
-    </Pressable>
-  );
-}
-
 type DashboardStatProps = {
   value: number;
   label: string;
@@ -577,7 +549,6 @@ function getIncidentSignalCount(incident: IncidentReport) {
 function getIncidentActorKey(incident: IncidentReport) {
   return (
     incident.reporterUid ||
-    incident.reporterEmail ||
     incident.reportedBy ||
     null
   );
@@ -701,33 +672,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-  },
-  headerIconButton: {
-    width: 38,
-    height: 38,
-    borderRadius: radius.full,
-    backgroundColor: "rgba(255,255,255,0.16)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  headerBadge: {
-    position: "absolute",
-    top: -5,
-    right: -3,
-    minWidth: 17,
-    height: 17,
-    borderRadius: radius.full,
-    backgroundColor: colors.danger,
-    borderWidth: 1,
-    borderColor: colors.textInverse,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 4,
-  },
-  headerBadgeText: {
-    fontSize: 9,
-    fontWeight: "900",
-    color: colors.textInverse,
   },
   statsRow: {
     flexDirection: "row",
