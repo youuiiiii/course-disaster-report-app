@@ -4,6 +4,7 @@ import {
   QueryDocumentSnapshot,
 } from "firebase/firestore";
 
+import { getCategoryBySubcategory } from "../../constants/incident";
 import {
   IncidentAccuracyVote,
   IncidentContentReport,
@@ -12,7 +13,6 @@ import {
   IncidentVerification,
 } from "../../types/incident";
 import {
-  isSubcategoryCompatibleWithCategory,
   normalizeAccuracyVoteType,
   normalizeCategory,
   normalizeCommunityUpdateType,
@@ -33,7 +33,6 @@ import {
   normalizeStringArray,
   normalizeSubcategory,
   normalizeTrustStatus,
-  normalizeType,
   normalizeUrgencyLevel,
   normalizeUrgencyScore,
   normalizeVerificationStatus,
@@ -50,14 +49,10 @@ export const mapIncidentDocument = (
 
   const data = snapshot.data();
 
-  const rawSubcategory = normalizeSubcategory(data.subcategory);
-  const rawType = normalizeType(data.type);
-
-  const category = normalizeCategory({
-    category: data.category,
-    subcategory: rawSubcategory,
-    type: rawType,
-  });
+  // Old reports kept the subcategory in "type".
+  const rawSubcategory =
+    normalizeSubcategory(data.subcategory) ?? normalizeSubcategory(data.type);
+  const category = normalizeCategory(data.category, rawSubcategory);
 
   if (!category) {
     console.warn("Skipping invalid incident document:", snapshot.id, {
@@ -81,16 +76,10 @@ export const mapIncidentDocument = (
     return null;
   }
 
-  const subcategory = isSubcategoryCompatibleWithCategory(
-    rawSubcategory,
-    category
-  )
-    ? rawSubcategory
-    : null;
-
-  const type = isSubcategoryCompatibleWithCategory(rawType, category)
-    ? rawType
-    : null;
+  const subcategory =
+    rawSubcategory && getCategoryBySubcategory(rawSubcategory) === category
+      ? rawSubcategory
+      : null;
 
   const coverImageUri = normalizeNullableString(data.imageUri);
   const storedImageUris = normalizeStringArray(data.imageUris);
@@ -101,7 +90,6 @@ export const mapIncidentDocument = (
 
     category,
     subcategory,
-    type,
     domain: normalizeIncidentDomain(data.domain),
     kind: normalizeIncidentKind(data.kind),
     impactAnswers: normalizeImpactAnswers(data.impactAnswers),

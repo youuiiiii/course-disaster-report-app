@@ -3,7 +3,7 @@ import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 import { Marker } from "react-native-maps";
 
-import { getIncidentDisplayMeta } from "../../../constants/incident";
+import { getIncidentMeta } from "../../../constants/incident";
 import { colors } from "../../../theme/colors";
 import { radius } from "../../../theme/layout";
 import type { IncidentReport } from "../../../types/incident";
@@ -14,10 +14,7 @@ type IncidentMapMarkerProps = {
 };
 
 function IncidentMapMarker({ incident, onPress }: IncidentMapMarkerProps) {
-  const meta = getIncidentDisplayMeta({
-    category: incident.category,
-    subcategory: incident.subcategory ?? incident.type,
-  });
+  const meta = getIncidentMeta(incident);
 
   const markerColor = getMarkerColor(incident);
 
@@ -31,7 +28,7 @@ function IncidentMapMarker({ incident, onPress }: IncidentMapMarkerProps) {
       anchor={{ x: 0.5, y: 1 }}
       centerOffset={{ x: 0, y: -18 }}
       title={incident.title}
-      description={`${meta.label} - ${getUrgencyLabel(incident)}`}
+      description={getUrgencyLabel(incident)}
       onPress={() => onPress(incident)}
     >
       <View style={styles.markerWrap}>

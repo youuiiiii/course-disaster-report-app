@@ -103,24 +103,3 @@ export const getIncidentTrustLevel = (
 
   return "pending";
 };
-
-export const getIncidentTrustMeta = (
-  incident: IncidentReport
-): IncidentTrustMeta => {
-  return INCIDENT_TRUST_META[getIncidentTrustLevel(incident)];
-};
-
-export const formatIncidentTrustSummary = (
-  summary: IncidentTrustSummary
-): string => {
-  return [
-    `Valid confirmations: ${summary.verificationCount}`,
-    `Disputes: ${summary.disputeCount}`,
-    `Evidence photos: ${summary.evidenceCount}`,
-    `Discussions: ${summary.replyCount}`,
-  ].join("\n");
-};
-
-export const getIncidentTrustSummary = (incident: IncidentReport): string => {
-  return formatIncidentTrustSummary(getIncidentTrustSummaryData(incident));
-};

@@ -111,25 +111,6 @@ const styles = StyleSheet.create({
     minHeight: 100,
     lineHeight: 20,
   },
-  chipsContainer: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 6,
-    marginTop: 6,
-  },
-  chip: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: radius.full,
-    backgroundColor: colors.surfaceContainer,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  chipText: {
-    fontSize: 11,
-    color: colors.textMuted,
-    fontWeight: "600",
-  },
   infoCard: {
     backgroundColor: colors.warningSoft,
     borderRadius: radius.md,

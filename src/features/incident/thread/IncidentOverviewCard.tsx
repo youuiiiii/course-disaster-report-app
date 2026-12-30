@@ -1,13 +1,13 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Pressable, Text, View, StyleSheet } from "react-native";
 import AppButton from "../../../components/ui/AppButton";
-import { getIncidentDisplayMeta } from "../../../constants/incident";
+import { getIncidentMeta } from "../../../constants/incident";
 import { colors } from "../../../theme/colors";
 import { radius, spacing } from "../../../theme/layout";
 import type { IncidentReport } from "../../../types/incident";
 import IncidentImageGallery from "../components/IncidentImageGallery";
 import { formatIncidentDate } from "./threadLabels";
-import { useI18n } from "../../../i18n";
+import { getIncidentLabel, useI18n } from "../../../i18n";
 
 type IncidentOverviewCardProps = {
   incident: IncidentReport;
@@ -25,10 +25,7 @@ export default function IncidentOverviewCard({
   onOpenResolve,
 }: IncidentOverviewCardProps) {
   const { t, language } = useI18n();
-  const meta = getIncidentDisplayMeta({
-    category: incident.category,
-    subcategory: incident.subcategory ?? incident.type,
-  });
+  const meta = getIncidentMeta(incident);
 
   const urgencyScore = incident.urgencyScore ?? 20;
   
@@ -56,7 +53,7 @@ export default function IncidentOverviewCard({
         <View style={styles.topMeta}>
           <View style={[styles.categoryBadge, { backgroundColor: meta.lightColor }]}>
             <Ionicons name={meta.iconName} size={14} color={meta.color} />
-            <Text style={[styles.categoryText, { color: meta.color }]}>{meta.label}</Text>
+            <Text style={[styles.categoryText, { color: meta.color }]}>{getIncidentLabel(t, incident)}</Text>
           </View>
           <Text style={styles.timeText}>{formatIncidentDate(incident.createdAt, t, language as any)}</Text>
         </View>

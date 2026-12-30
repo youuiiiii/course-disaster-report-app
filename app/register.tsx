@@ -647,16 +647,6 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     marginLeft: 2,
   },
-  input: {
-    backgroundColor: colors.surfaceMuted,          // Warm cream input bg
-    borderWidth: 0,                                // No border by default
-    borderRadius: radius.md,                       // 12px
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    fontSize: 14,
-    fontWeight: "500",
-    color: colors.text,
-  },
   inputWrapper: {
     flexDirection: "row",
     alignItems: "center",

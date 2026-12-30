@@ -143,14 +143,7 @@ export const createIncidentReport = async (
 
   const docRef = await addDoc(collection(db, REPORTS_COLLECTION), {
     category: payload.category,
-
-    /**
-     * Category-first write model.
-     * subcategory remains optional.
-     * type is deprecated and must not be written as a new taxonomy.
-     */
     subcategory,
-    type: null,
     domain,
     kind,
     impactAnswers,

@@ -11,11 +11,6 @@ export const resolveIncidentModalStyles = StyleSheet.create({
     backgroundColor: colors.warningSoft,
     borderColor: "#FDE68A",
   },
-  noticeTextGroup: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: spacing.sm,
-  },
   noticeText: {
     flex: 1,
     padding: 0,

@@ -3,7 +3,7 @@ import { Timestamp } from "firebase/firestore";
 import {
   getCategoryBySubcategory,
   isIncidentCategory,
-  isIncidentType,
+  isIncidentSubcategory,
 } from "../../constants/incident";
 import {
   getUrgencyLevelFromScore,
@@ -23,7 +23,6 @@ import {
   IncidentSeverity,
   IncidentStatus,
   IncidentSubcategory,
-  IncidentType,
   IncidentUrgencyLevel,
   ModerationStatus,
   ProximityStatus,
@@ -193,53 +192,22 @@ export const normalizeNullableString = (value: unknown): string | null => {
 export const normalizeSubcategory = (
   value: unknown
 ): IncidentSubcategory | null => {
-  if (typeof value === "string" && isIncidentType(value)) {
+  if (typeof value === "string" && isIncidentSubcategory(value)) {
     return value;
   }
 
   return null;
 };
 
-export const normalizeType = (value: unknown): IncidentType | null => {
-  if (typeof value === "string" && isIncidentType(value)) {
+export const normalizeCategory = (
+  value: unknown,
+  subcategory: IncidentSubcategory | null
+): IncidentCategory | null => {
+  if (typeof value === "string" && isIncidentCategory(value)) {
     return value;
   }
 
-  return null;
-};
-
-export const normalizeCategory = (input: {
-  category: unknown;
-  subcategory?: IncidentSubcategory | null;
-  type?: IncidentType | null;
-}): IncidentCategory | null => {
-  if (
-    typeof input.category === "string" &&
-    isIncidentCategory(input.category)
-  ) {
-    return input.category;
-  }
-
-  if (input.subcategory) {
-    return getCategoryBySubcategory(input.subcategory);
-  }
-
-  if (input.type) {
-    return getCategoryBySubcategory(input.type);
-  }
-
-  return null;
-};
-
-export const isSubcategoryCompatibleWithCategory = (
-  subcategory: IncidentSubcategory | IncidentType | null,
-  category: IncidentCategory
-): boolean => {
-  if (!subcategory) {
-    return false;
-  }
-
-  return getCategoryBySubcategory(subcategory) === category;
+  return subcategory ? getCategoryBySubcategory(subcategory) : null;
 };
 
 export const normalizeStatus = (value: unknown): IncidentStatus => {

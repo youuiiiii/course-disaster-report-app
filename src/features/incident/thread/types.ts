@@ -1,9 +1,3 @@
-import type { IncidentReport } from "../../../types/incident";
-
-export type IncidentThreadAction = {
-  incident: IncidentReport;
-};
-
 export type TimelineKind = "report" | "verification" | "reply" | "resolved";
 
 export type TimelineItem = {

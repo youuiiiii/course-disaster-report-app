@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { getIncidentDisplayMeta } from "../constants/incident";
+import { getIncidentMeta } from "../constants/incident";
 import { colors } from "../theme/colors";
 import { radius, shadow, spacing } from "../theme/layout";
 import type { IncidentReport } from "../types/incident";
@@ -19,12 +19,9 @@ export default function IncidentCard({
   onPress,
   compact = false,
 }: IncidentCardProps) {
-  const meta = getIncidentDisplayMeta({
-    category: incident.category,
-    subcategory: incident.subcategory ?? incident.type,
-  });
+  const meta = getIncidentMeta(incident);
 
-  const title = incident.title?.trim() || meta.shortLabel || "Incident";
+  const title = incident.title;
   const address =
     incident.address ||
     `${incident.latitude.toFixed(4)}, ${incident.longitude.toFixed(4)}`;

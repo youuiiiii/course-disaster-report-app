@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
-import { getIncidentDisplayMeta } from "../../../constants/incident";
+import { getIncidentLabel, useI18n } from "../../../i18n";
 import { subscribeToIncidents } from "../../../services/incidentService";
 import type { IncidentReport } from "../../../types/incident";
 
@@ -42,6 +42,7 @@ export type IncidentsSummary = {
 };
 
 export const useIncidentsScreen = () => {
+  const { t } = useI18n();
   const [incidents, setIncidents] = useState<IncidentReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -88,11 +89,6 @@ export const useIncidentsScreen = () => {
         return true;
       }
 
-      const meta = getIncidentDisplayMeta({
-        category: incident.category,
-        subcategory: incident.subcategory ?? incident.type,
-      });
-
       const searchableText = [
         incident.title,
         incident.description,
@@ -106,7 +102,7 @@ export const useIncidentsScreen = () => {
         incident.urgencyScore,
         incident.verificationStatus,
         incident.latestCommunityUpdateType,
-        meta.label,
+        getIncidentLabel(t, incident),
         incident.reportedBy,
       ]
         .filter(Boolean)
@@ -123,7 +119,7 @@ export const useIncidentsScreen = () => {
 
       return getIncidentTime(b) - getIncidentTime(a);
     });
-  }, [incidents, searchQuery, selectedFilter, sortMode]);
+  }, [incidents, searchQuery, selectedFilter, sortMode, t]);
 
   const summary = useMemo<IncidentsSummary>(() => {
     return {

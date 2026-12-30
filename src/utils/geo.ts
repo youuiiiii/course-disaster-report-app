@@ -97,23 +97,6 @@ export const getNearestIncident = (
   };
 };
 
-export const isUserNearIncident = (
-  userLocation: Coordinate,
-  incident: IncidentReport,
-  warningDistance: number
-): boolean => {
-  if (!isValidCoordinate(incident.latitude, incident.longitude)) {
-    return false;
-  }
-
-  const distance = getDistanceInMeters(userLocation, {
-    latitude: incident.latitude,
-    longitude: incident.longitude,
-  });
-
-  return distance <= warningDistance;
-};
-
 export const formatDistance = (distanceInMeters?: number | null): string => {
   if (distanceInMeters === null || distanceInMeters === undefined) {
     return "-";

@@ -41,14 +41,6 @@ export type IncidentSubcategory =
   | "missing_vehicle"
   | "other_incident";
 
-/**
- * Legacy alias.
- *
- * Do not use this for new flows.
- * Kept temporarily so older data and older components do not crash.
- */
-export type IncidentType = IncidentSubcategory;
-
 export type IncidentStatus = "active" | "resolved";
 
 export type IncidentSeverity = "low" | "medium" | "high";
@@ -172,7 +164,6 @@ export type IncidentReport = {
   id: string;
   category: IncidentCategory;
   subcategory?: IncidentSubcategory | null;
-  type?: IncidentType | null;
   domain?: IncidentDomain | null;
   kind?: IncidentKind | null;
   impactAnswers?: IncidentImpactAnswers;
@@ -269,7 +260,6 @@ export type IncidentContentReport = {
 export type CreateIncidentPayload = {
   category: IncidentCategory;
   subcategory?: IncidentSubcategory | null;
-  type?: IncidentType | null;
   domain?: IncidentDomain | null;
   kind?: IncidentKind | null;
   impactAnswers?: IncidentImpactAnswers;

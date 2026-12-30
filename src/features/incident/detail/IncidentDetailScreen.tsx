@@ -1,14 +1,14 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 
 import ResolveIncidentModal from "../../../components/ResolveIncidentModal";
 import VerifyIncidentModal from "../../../components/VerifyIncidentModal";
 import AppScreen from "../../../components/ui/AppScreen";
 import LoadingState from "../../../components/ui/LoadingState";
-import { getIncidentDisplayMeta } from "../../../constants/incident";
+import { getIncidentMeta } from "../../../constants/incident";
 import { useAuth } from "../../../contexts/AuthContext";
 import { useI18n } from "../../../i18n";
 import { createIncidentContentReport, subscribeToIncident } from "../../../services/incidentService";
@@ -79,13 +79,7 @@ export default function IncidentDetailScreen() {
     onClose: () => router.back(),
   });
 
-  const meta = useMemo(() => {
-    if (!incident) return null;
-    return getIncidentDisplayMeta({
-      category: incident.category,
-      subcategory: incident.subcategory ?? incident.type,
-    });
-  }, [incident]);
+  const meta = incident ? getIncidentMeta(incident) : null;
 
   const status = incident ? getIncidentStatusMeta(incident) : null;
   const severity = incident ? getSeverityLabel(incident) : "Low";
@@ -256,7 +250,7 @@ export default function IncidentDetailScreen() {
 
             <View style={styles.heroCopy}>
               <Text style={styles.heroTitle} numberOfLines={2}>
-                {incident.title || t(meta.shortLabel as any) || t("incident.defaultTitle")}
+                {incident.title}
               </Text>
               
               <View style={styles.heroLocationRow}>

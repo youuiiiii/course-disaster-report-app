@@ -56,5 +56,3 @@ export const colors = {
   // Shadow base
   shadow: "#0F172A",
 } as const;
-
-export type AppColor = keyof typeof colors;

@@ -20,7 +20,7 @@ import StatusBadge, {
   type StatusBadgeVariant,
 } from "../../components/ui/StatusBadge";
 import {
-  getIncidentDisplayMeta,
+  getIncidentMeta,
   type AppIconName,
 } from "../../constants/incident";
 import { useAuth } from "../../contexts/AuthContext";
@@ -434,11 +434,8 @@ type RecentIncidentCardProps = {
 
 function RecentIncidentCard({ incident, onPress }: RecentIncidentCardProps) {
   const { t } = useI18n();
-  const meta = getIncidentDisplayMeta({
-    category: incident.category,
-    subcategory: incident.subcategory ?? incident.type,
-  });
-  const title = incident.title?.trim() || t(meta.label as any);
+  const meta = getIncidentMeta(incident);
+  const title = incident.title;
   const address =
     incident.address?.trim() ||
     `${incident.latitude.toFixed(4)}, ${incident.longitude.toFixed(4)}`;
@@ -658,11 +655,6 @@ const styles = StyleSheet.create({
     color: colors.textInverse,
     marginTop: 2,
   },
-  headerActions: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
   statsRow: {
     flexDirection: "row",
     gap: spacing.md,
@@ -872,9 +864,6 @@ const styles = StyleSheet.create({
     marginTop: 2,
     ...typography.caption,
     color: colors.textMuted,
-  },
-  pressed: {
-    opacity: 0.78,
   },
   sosFab: {
     position: "absolute",

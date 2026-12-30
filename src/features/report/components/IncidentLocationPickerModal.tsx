@@ -315,22 +315,4 @@ const styles = StyleSheet.create({
   actionButton: {
     flex: 1,
   },
-  unavailableContent: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.md,
-    paddingHorizontal: spacing["2xl"],
-  },
-  unavailableTitle: {
-    ...typography.sectionTitle,
-    color: colors.text,
-    textAlign: "center",
-  },
-  unavailableMessage: {
-    ...typography.body,
-    maxWidth: 360,
-    color: colors.textMuted,
-    textAlign: "center",
-  },
 });

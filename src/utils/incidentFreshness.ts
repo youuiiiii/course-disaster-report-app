@@ -127,13 +127,3 @@ export const getIncidentFreshnessMeta = (
     )}. Nearby users can send a condition update if it is safe.`,
   };
 };
-
-export const getIncidentNeedsUpdate = (incident: IncidentReport): boolean => {
-  return getIncidentFreshnessMeta(incident).needsUpdate;
-};
-
-export const getIncidentFreshnessMessage = (
-  incident: IncidentReport
-): string => {
-  return getIncidentFreshnessMeta(incident).message;
-};
