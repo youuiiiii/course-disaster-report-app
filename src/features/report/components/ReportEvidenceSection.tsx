@@ -5,6 +5,7 @@ import AppCard from "../../../components/ui/AppCard";
 import IconBadge from "../../../components/ui/IconBadge";
 import SectionHeader from "../../../components/ui/SectionHeader";
 import { useI18n } from "../../../i18n";
+import { MAX_REPORT_IMAGES } from "../../../services/incidentService";
 import { colors } from "../../../theme/colors";
 import { radius, spacing } from "../../../theme/layout";
 import { typography } from "../../../theme/typography";
@@ -17,8 +18,6 @@ type ReportEvidenceSectionProps = {
   onRemovePhoto: (photoUri: string) => void;
 };
 
-const MAX_REPORT_PHOTOS = 4;
-
 export default function ReportEvidenceSection({
   photoUris,
   disabled = false,
@@ -27,7 +26,7 @@ export default function ReportEvidenceSection({
   onRemovePhoto,
 }: ReportEvidenceSectionProps) {
   const { t } = useI18n();
-  const canAddMore = photoUris.length < MAX_REPORT_PHOTOS && !disabled;
+  const canAddMore = photoUris.length < MAX_REPORT_IMAGES && !disabled;
 
   return (
     <View style={styles.section}>
@@ -66,7 +65,7 @@ export default function ReportEvidenceSection({
       <Text style={styles.counterText}>
         {t("report.evidence.counter", {
           count: photoUris.length,
-          max: MAX_REPORT_PHOTOS,
+          max: MAX_REPORT_IMAGES,
         })}
       </Text>
 
@@ -87,6 +86,9 @@ export default function ReportEvidenceSection({
               <Pressable
                 disabled={disabled}
                 onPress={() => onRemovePhoto(photoUri)}
+                accessibilityRole="button"
+                accessibilityLabel={t("photo.remove")}
+                hitSlop={8}
                 style={({ pressed }) => [
                   styles.removeButton,
                   pressed && styles.removePressed,

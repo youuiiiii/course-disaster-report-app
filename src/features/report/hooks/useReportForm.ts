@@ -1,32 +1,20 @@
-import { useRouter } from "expo-router";
+import { Accuracy } from "expo-location";
+import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert } from "react-native";
 
 import {
   calculateIncidentUrgency,
   DEFAULT_IMPACT_ANSWERS,
   getReportKindOption,
- isIncidentKind } from "../../../constants/reportTaxonomy";
+  isIncidentKind,
+} from "../../../constants/reportTaxonomy";
 import { useAuth } from "../../../contexts/AuthContext";
-import {
-  DUPLICATE_CHECK_RADIUS_METERS,
-  MAX_REPORT_PHOTOS,
-} from "./reportFormConstants";
-import {
-  buildReportDraft,
-  confirmNewReportDespiteDuplicate,
-} from "./reportFormHelpers";
-import {
-  alertReportPhotoLimit,
-  pickReportPhotos,
-  requestReportLocation,
-  takeReportPhoto,
-} from "./reportFormMedia";
+import { useIncidents } from "../../../contexts/IncidentsContext";
 import { useI18n } from "../../../i18n";
 import { uploadImageAsync } from "../../../services/cloudinaryService";
 import {
   createIncidentReport,
-  findNearbyActiveIncidentCandidates,
+  MAX_REPORT_IMAGES,
 } from "../../../services/incidentService";
 import type {
   Coordinate,
@@ -35,128 +23,127 @@ import type {
   IncidentKind,
   ReportLocationDraft,
 } from "../../../types/incident";
+import { confirm, showMessage } from "../../../utils/dialog";
+import { formatDistance, getDistanceInMeters } from "../../../utils/geo";
+import {
+  getPositionIfAllowed,
+  requestCurrentPosition,
+} from "../../../utils/location";
+import { pickPhotos, takePhoto } from "../../../utils/photos";
+import {
+  buildDescription,
+  DESCRIPTION_MIN_LENGTH,
+  findDuplicate,
+} from "./reportFormHelpers";
 
+/** A worse GPS fix than this could put the report in the wrong street. */
+const MAX_GPS_ERROR_METERS = 80;
 
-
-const MAP_ROUTE = "/(tabs)" as any;
-
-export const useReportForm = (options?: { onSuccess?: () => void; initialKind?: string }) => {
+export const useReportForm = ({
+  initialKind,
+  onSuccess,
+}: {
+  initialKind?: string;
+  onSuccess: () => void;
+}) => {
   const router = useRouter();
   const { user } = useAuth();
+  const { incidents } = useIncidents();
   const { t } = useI18n();
 
   const [kind, setKind] = useState<IncidentKind | null>(
-    options?.initialKind && isIncidentKind(options.initialKind)
-      ? (options.initialKind as IncidentKind)
-      : null
+    isIncidentKind(initialKind) ? initialKind : null
   );
-  const [impactAnswers, setImpactAnswers] = useState<IncidentImpactAnswers>({
-    ...DEFAULT_IMPACT_ANSWERS,
-  });
-  const [title, setTitle] = useState("");
+  const [impactAnswers, setImpactAnswers] = useState<IncidentImpactAnswers>(
+    DEFAULT_IMPACT_ANSWERS
+  );
   const [description, setDescription] = useState("");
   const [photoUris, setPhotoUris] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingLocation, setLoadingLocation] = useState(false);
   const [incidentLocation, setIncidentLocation] =
     useState<ReportLocationDraft | null>(null);
-  const [reporterLocation, setReporterLocation] =
-    useState<ReportLocationDraft | null>(null);
 
-  const cleanTitle = title.trim();
+  const kindOption = kind ? getReportKindOption(kind) : null;
   const cleanDescription = description.trim();
+
+  // "Missing person" says nothing without a name, age or clothes.
+  const descriptionRequired = kindOption?.domain === "lost_found";
+  const descriptionValid =
+    cleanDescription.length >= DESCRIPTION_MIN_LENGTH ||
+    (!descriptionRequired && cleanDescription.length === 0);
 
   const canSubmit = Boolean(
     user &&
-      kind &&
-      photoUris.length >= 1 &&
-      photoUris.length <= MAX_REPORT_PHOTOS &&
+      kindOption &&
+      incidentLocation &&
+      photoUris.length > 0 &&
+      descriptionValid &&
       !loading
   );
 
-  const handleSetKind = (nextKind: IncidentKind) => {
-    setKind(nextKind);
-  };
-
   const toggleImpactAnswer = (key: IncidentImpactKey) => {
-    setImpactAnswers((current) => ({
-      ...current,
-      [key]: current[key] !== true,
-    }));
+    setImpactAnswers((current) => ({ ...current, [key]: !current[key] }));
   };
 
-  const appendPhotos = (uris: string[]) => {
-    setPhotoUris((current) => {
-      const merged = Array.from(new Set([...current, ...uris]));
-      return merged.slice(0, MAX_REPORT_PHOTOS);
-    });
-  };
-
-  const requestCurrentLocation = async (): Promise<ReportLocationDraft | null> => {
-    return requestReportLocation(t);
-  };
-
-  const useCurrentLocationForIncident = async (): Promise<ReportLocationDraft | null> => {
-    if (loading || loadingLocation) return null;
-
+  const useCurrentLocation = async () => {
     try {
       setLoadingLocation(true);
-      const currentLocation = await requestCurrentLocation();
+      const position = await requestCurrentPosition(Accuracy.High);
 
-      if (!currentLocation) return null;
+      if (!position) {
+        showMessage(t("report.noLocation.title"), t("report.noLocation.message"));
+        return;
+      }
 
-      setReporterLocation(currentLocation);
-      setIncidentLocation(currentLocation);
-      return currentLocation;
-    } catch (error) {
-      Alert.alert(
-        t("report.error.send.title"),
-        error instanceof Error ? error.message : t("report.error.send.fallback")
-      );
-      return null;
+      const accuracy = position.accuracyMeters ?? Infinity;
+
+      if (accuracy > MAX_GPS_ERROR_METERS) {
+        showMessage(
+          t("report.lowAccuracy.title"),
+          t("report.lowAccuracy.message")
+        );
+        return;
+      }
+
+      setIncidentLocation({
+        latitude: position.latitude,
+        longitude: position.longitude,
+        accuracyMeters: Math.round(accuracy),
+        source: "current_location",
+      });
+    } catch {
+      showMessage(t("report.noLocation.title"), t("report.noLocation.message"));
     } finally {
       setLoadingLocation(false);
     }
   };
 
-  const updateManualIncidentLocation = (coordinate: Coordinate) => {
+  const setManualLocation = ({ latitude, longitude }: Coordinate) => {
     setIncidentLocation({
-      latitude: coordinate.latitude,
-      longitude: coordinate.longitude,
+      latitude,
+      longitude,
       accuracyMeters: null,
       source: "manual_pin",
     });
   };
 
-  const takePhoto = async () => {
-    if (loading) return;
+  const addPhotos = (uris: string[]) => {
+    setPhotoUris((current) =>
+      Array.from(new Set([...current, ...uris])).slice(0, MAX_REPORT_IMAGES)
+    );
+  };
 
-    if (photoUris.length >= MAX_REPORT_PHOTOS) {
-      alertReportPhotoLimit(t);
-      return;
-    }
+  const addCameraPhoto = async () => {
+    const uri = await takePhoto(t);
 
-    const assetUri = await takeReportPhoto(t);
-
-    if (assetUri) {
-      appendPhotos([assetUri]);
+    if (uri) {
+      addPhotos([uri]);
     }
   };
 
-  const pickFromGallery = async () => {
-    if (loading) return;
-
-    if (photoUris.length >= MAX_REPORT_PHOTOS) {
-      alertReportPhotoLimit(t);
-      return;
-    }
-
-    const remainingSlots = MAX_REPORT_PHOTOS - photoUris.length;
-    const uris = await pickReportPhotos(t, remainingSlots);
-
-    if (uris.length > 0) {
-      appendPhotos(uris);
-    }
+  const addGalleryPhotos = async () => {
+    addPhotos(await pickPhotos(t, MAX_REPORT_IMAGES - photoUris.length));
   };
 
   const removePhoto = (photoUri: string) => {
@@ -165,164 +152,84 @@ export const useReportForm = (options?: { onSuccess?: () => void; initialKind?: 
 
   const resetForm = () => {
     setKind(null);
-    setImpactAnswers({ ...DEFAULT_IMPACT_ANSWERS });
-    setTitle("");
+    setImpactAnswers(DEFAULT_IMPACT_ANSWERS);
     setDescription("");
     setPhotoUris([]);
     setIncidentLocation(null);
-    setReporterLocation(null);
-  };
-
-  const validateForm = () => {
-    if (!user) {
-      Alert.alert(
-        t("report.validation.loginRequired.title"),
-        t("report.validation.loginRequired.message")
-      );
-      return false;
-    }
-    if (!kind) {
-      Alert.alert(
-        t("report.validation.kindRequired.title"),
-        t("report.validation.kindRequired.message")
-      );
-      return false;
-    }
-    if (photoUris.length < 1) {
-      Alert.alert(
-        t("report.validation.photoRequired.title"),
-        t("report.validation.photoRequired.message")
-      );
-      return false;
-    }
-    if (photoUris.length > MAX_REPORT_PHOTOS) {
-      Alert.alert(
-        t("report.validation.photoLimit.title"),
-        t("common.photoLimit", { max: MAX_REPORT_PHOTOS })
-      );
-      return false;
-    }
-    return true;
   };
 
   const handleSubmit = async () => {
+    if (!user || !kind || !kindOption || !incidentLocation || !canSubmit) {
+      return;
+    }
+
     try {
-      if (!validateForm() || !user || !kind) return;
       setLoading(true);
-      const kindOption = getReportKindOption(kind);
 
-      if (!kindOption) {
-        Alert.alert(
-          t("report.validation.kindRequired.title"),
-          t("report.validation.kindRequired.message")
-        );
-        return;
-      }
-
-      const currentReporterLocation = await requestCurrentLocation();
-
-      if (!currentReporterLocation) return;
-
-      const selectedIncidentLocation = incidentLocation ?? currentReporterLocation;
-
-      setReporterLocation(currentReporterLocation);
-
-      if (!incidentLocation) {
-        setIncidentLocation(currentReporterLocation);
-      }
-
-      const urgency = calculateIncidentUrgency({
-        kind,
-        impactAnswers,
-      });
-      const reportDraft = buildReportDraft({
-        cleanTitle,
-        cleanDescription,
-        impactAnswers,
-        kindOption,
-        t,
+      const duplicate = findDuplicate(incidents, {
+        category: kindOption.category,
+        subcategory: kindOption.subcategory,
+        latitude: incidentLocation.latitude,
+        longitude: incidentLocation.longitude,
       });
 
-      const nearbyCandidates = await findNearbyActiveIncidentCandidates({
-        category: kindOption.legacyCategory,
-        subcategory: kindOption.legacySubcategory,
-        latitude: selectedIncidentLocation.latitude,
-        longitude: selectedIncidentLocation.longitude,
-        radiusMeters: DUPLICATE_CHECK_RADIUS_METERS,
-      });
+      if (duplicate) {
+        const submitAnyway = await confirm({
+          title: t("report.duplicate.title"),
+          message: t("report.duplicate.message", {
+            title: duplicate.incident.title,
+            distance: formatDistance(duplicate.distanceMeters),
+          }),
+          confirmLabel: t("report.duplicate.submitNew"),
+          cancelLabel: t("report.duplicate.open"),
+        });
 
-      if (nearbyCandidates.length > 0) {
-        const shouldCreateNewReport = await confirmNewReportDespiteDuplicate(
-          nearbyCandidates[0],
-          t
-        );
-
-        if (!shouldCreateNewReport) {
-          router.push(MAP_ROUTE);
+        if (!submitAnyway) {
+          router.push(`/incident/${duplicate.incident.id}` as Href);
           return;
         }
       }
 
-      const uploadedImageUrls = await Promise.all(
-        photoUris.map((photoUri) =>
-          uploadImageAsync(photoUri, "incident-images")
-        )
+      const position = await getPositionIfAllowed();
+      const imageUris = await Promise.all(
+        photoUris.map((uri) => uploadImageAsync(uri, "incident-images"))
       );
-
-      if (uploadedImageUrls.length < 1) {
-        Alert.alert(
-          t("report.validation.uploadFailed.title"),
-          t("report.validation.uploadFailed.message")
-        );
-        return;
-      }
+      const kindLabel = t(kindOption.labelKey);
+      const urgency = calculateIncidentUrgency({ kind, impactAnswers });
 
       await createIncidentReport({
-        category: kindOption.legacyCategory,
-        subcategory: kindOption.legacySubcategory,
+        category: kindOption.category,
+        subcategory: kindOption.subcategory,
         domain: kindOption.domain,
         kind,
         impactAnswers,
         urgencyScore: urgency.score,
         urgencyLevel: urgency.level,
-        title: reportDraft.title,
-        description: reportDraft.description,
-        severity: urgency.severity,
-        imageUri: uploadedImageUrls[0],
-        imageUris: uploadedImageUrls,
-        latitude: selectedIncidentLocation.latitude,
-        longitude: selectedIncidentLocation.longitude,
-        locationSource: selectedIncidentLocation.source,
-        reportedFromLatitude: currentReporterLocation.latitude,
-        reportedFromLongitude: currentReporterLocation.longitude,
-        locationAccuracyMeters: currentReporterLocation.accuracyMeters,
-        address: null,
-        reportedBy: user.displayName || "Anonymous",
+        severity: urgency.level,
+        title: kindLabel,
+        description: buildDescription({
+          text: cleanDescription,
+          kindLabel,
+          impactAnswers,
+          t,
+        }),
+        imageUris,
+        latitude: incidentLocation.latitude,
+        longitude: incidentLocation.longitude,
+        locationSource: incidentLocation.source,
+        locationAccuracyMeters: incidentLocation.accuracyMeters,
+        // Only how far away the reporter was. Where they were is private.
+        reporterDistanceMeters: position
+          ? Math.round(getDistanceInMeters(position, incidentLocation))
+          : null,
+        reportedBy: user.displayName,
         reporterUid: user.uid,
       });
 
-      if (options?.onSuccess) {
-        options.onSuccess();
-      } else {
-        Alert.alert(t("report.success.title"), t("report.success.message"), [
-          {
-            text: t("report.success.viewMap"),
-            onPress: () => {
-              resetForm();
-              router.push(MAP_ROUTE);
-            },
-          },
-          { text: t("report.success.createAnother"), onPress: resetForm },
-        ]);
-      }
+      onSuccess();
     } catch (error) {
       console.error("Create report error:", error);
-      Alert.alert(
-        t("report.error.send.title"),
-        error instanceof Error
-          ? error.message
-          : t("report.error.send.fallback")
-      );
+      showMessage(t("report.sendFailed.title"), t("report.sendFailed.message"));
     } finally {
       setLoading(false);
     }
@@ -330,24 +237,22 @@ export const useReportForm = (options?: { onSuccess?: () => void; initialKind?: 
 
   return {
     kind,
-    setKind: handleSetKind,
+    setKind,
+    kindOption,
     impactAnswers,
     toggleImpactAnswer,
-    title,
-    setTitle,
     description,
     setDescription,
+    descriptionRequired,
     photoUris,
-    setPhotoUris,
     loading,
     loadingLocation,
     incidentLocation,
-    reporterLocation,
     canSubmit,
-    useCurrentLocationForIncident,
-    updateManualIncidentLocation,
-    takePhoto,
-    pickFromGallery,
+    useCurrentLocation,
+    setManualLocation,
+    addCameraPhoto,
+    addGalleryPhotos,
     removePhoto,
     handleSubmit,
     resetForm,

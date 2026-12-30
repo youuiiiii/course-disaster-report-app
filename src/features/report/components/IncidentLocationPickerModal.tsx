@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import MapView, { Marker } from "react-native-maps";
 import { WebView } from "react-native-webview";
@@ -10,111 +10,40 @@ import { useI18n } from "../../../i18n";
 import { colors } from "../../../theme/colors";
 import { radius, shadow, spacing } from "../../../theme/layout";
 import { typography } from "../../../theme/typography";
-import type { Coordinate, ReportLocationDraft } from "../../../types/incident";
+import type { Coordinate } from "../../../types/incident";
+import { leafletPage } from "../../../utils/leafletPage";
 
 type IncidentLocationPickerModalProps = {
   visible: boolean;
-  incidentLocation: ReportLocationDraft | null;
+  /** Where the pin starts. Without it the map opens on Jakarta with no pin. */
+  initialCoordinate: Coordinate | null;
   onClose: () => void;
   onConfirm: (coordinate: Coordinate) => void;
 };
 
+const JAKARTA: Coordinate = { latitude: -6.2, longitude: 106.816666 };
+
 export default function IncidentLocationPickerModal({
   visible,
-  incidentLocation,
+  initialCoordinate,
   onClose,
   onConfirm,
 }: IncidentLocationPickerModalProps) {
   const { t } = useI18n();
-  const [draftCoordinate, setDraftCoordinate] = useState<Coordinate | null>(
-    incidentLocation
-  );
+  const [pin, setPin] = useState<Coordinate | null>(initialCoordinate);
 
   useEffect(() => {
     if (visible) {
-      setDraftCoordinate(incidentLocation);
+      setPin(initialCoordinate);
     }
-  }, [incidentLocation, visible]);
+  }, [initialCoordinate, visible]);
 
   const handleSave = () => {
-    if (!draftCoordinate) return;
+    if (!pin) return;
 
-    onConfirm(draftCoordinate);
+    onConfirm(pin);
     onClose();
   };
-
-  if (!incidentLocation || !draftCoordinate) {
-    return null;
-  }
-
-  if (Platform.OS === "android" && !googleMapsAndroidApiKey) {
-    return (
-      <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-        <View style={styles.container}>
-          <View style={styles.header}>
-            <View style={styles.titleGroup}>
-              <Text style={styles.title}>{t("report.location.picker.title")}</Text>
-              <Text style={styles.subtitle}>
-                {t("report.location.picker.subtitle")}
-              </Text>
-            </View>
-
-            <Pressable onPress={onClose} style={styles.closeButton}>
-              <Ionicons name="close" size={24} color={colors.text} />
-            </Pressable>
-          </View>
-
-          <WebView
-            originWhitelist={["*"]}
-            source={{ html: buildPickerHtml(draftCoordinate) }}
-            javaScriptEnabled
-            domStorageEnabled
-            onMessage={(event) => {
-              try {
-                const coordinate = JSON.parse(event.nativeEvent.data);
-
-                if (
-                  typeof coordinate.latitude === "number" &&
-                  typeof coordinate.longitude === "number"
-                ) {
-                  setDraftCoordinate(coordinate);
-                }
-              } catch {
-                // Ignore malformed map messages.
-              }
-            }}
-            style={styles.map}
-          />
-
-          <View style={styles.footer}>
-            <Text style={styles.coordinateText}>
-              {draftCoordinate.latitude.toFixed(6)}, {draftCoordinate.longitude.toFixed(6)}
-            </Text>
-
-            <View style={styles.actions}>
-              <AppButton
-                title={t("common.cancel")}
-                variant="secondary"
-                size="md"
-                onPress={onClose}
-                style={styles.actionButton}
-              />
-              <AppButton
-                title={t("report.location.picker.save")}
-                variant="danger"
-                size="md"
-                onPress={handleSave}
-                style={styles.actionButton}
-                leftIcon={
-                  <Ionicons name="checkmark" size={17} color={colors.textInverse} />
-                }
-              />
-            </View>
-          </View>
-        </View>
-      </Modal>
-    );
-  }
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
@@ -127,54 +56,57 @@ export default function IncidentLocationPickerModal({
             </Text>
           </View>
 
-          <Pressable onPress={onClose} style={styles.closeButton}>
+          <Pressable
+            onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel={t("common.close")}
+            style={styles.closeButton}
+          >
             <Ionicons name="close" size={24} color={colors.text} />
           </Pressable>
         </View>
 
-        <MapView
-          style={styles.map}
-          initialRegion={{
-            latitude: draftCoordinate.latitude,
-            longitude: draftCoordinate.longitude,
-            latitudeDelta: 0.006,
-            longitudeDelta: 0.006,
-          }}
-          onPress={(event) => {
-            setDraftCoordinate(event.nativeEvent.coordinate);
-          }}
-          showsUserLocation
-          showsCompass
-          showsScale
-        >
-          <Marker
-            coordinate={draftCoordinate}
-            draggable
-            pinColor={colors.primary}
-            title={t("report.location.title")}
-            onDragEnd={(event) => {
-              setDraftCoordinate(event.nativeEvent.coordinate);
+        {Platform.OS === "android" && !googleMapsAndroidApiKey ? (
+          <LeafletPicker start={initialCoordinate} onChange={setPin} />
+        ) : (
+          <MapView
+            style={styles.map}
+            initialRegion={{
+              ...(initialCoordinate ?? JAKARTA),
+              latitudeDelta: initialCoordinate ? 0.006 : 0.2,
+              longitudeDelta: initialCoordinate ? 0.006 : 0.2,
             }}
-          />
-        </MapView>
+            onPress={(event) => setPin(event.nativeEvent.coordinate)}
+          >
+            {pin ? (
+              <Marker
+                coordinate={pin}
+                draggable
+                pinColor={colors.primary}
+                title={t("report.location.title")}
+                onDragEnd={(event) => setPin(event.nativeEvent.coordinate)}
+              />
+            ) : null}
+          </MapView>
+        )}
 
         <View style={styles.footer}>
           <Text style={styles.coordinateText}>
-            {draftCoordinate.latitude.toFixed(6)}, {draftCoordinate.longitude.toFixed(6)}
+            {pin
+              ? `${pin.latitude.toFixed(6)}, ${pin.longitude.toFixed(6)}`
+              : t("report.location.picker.noPin")}
           </Text>
 
           <View style={styles.actions}>
             <AppButton
               title={t("common.cancel")}
               variant="secondary"
-              size="md"
               onPress={onClose}
               style={styles.actionButton}
             />
             <AppButton
               title={t("report.location.picker.save")}
-              variant="danger"
-              size="md"
+              disabled={!pin}
               onPress={handleSave}
               style={styles.actionButton}
               leftIcon={
@@ -188,70 +120,58 @@ export default function IncidentLocationPickerModal({
   );
 }
 
-function buildPickerHtml(coordinate: Coordinate) {
-  return `<!doctype html>
-<html>
-  <head>
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <style>
-      html, body, #map {
-        height: 100%;
-        margin: 0;
-        padding: 0;
+function LeafletPicker({
+  start,
+  onChange,
+}: {
+  start: Coordinate | null;
+  onChange: (coordinate: Coordinate) => void;
+}) {
+  // Only the start position goes in the page, so moving the pin never reloads it.
+  const page = useMemo(() => leafletPage(pickerScript(start)), [start]);
+
+  return (
+    <WebView
+      originWhitelist={["about:*"]}
+      source={page}
+      onMessage={(event) => onChange(JSON.parse(event.nativeEvent.data))}
+      style={styles.map}
+    />
+  );
+}
+
+const pickerScript = (start: Coordinate | null) => `
+      const start = ${JSON.stringify(
+        start && { latitude: start.latitude, longitude: start.longitude }
+      )};
+      let marker = null;
+
+      function movePin(point) {
+        if (!marker) {
+          marker = L.marker(point, {
+            draggable: true,
+            icon: icon("${colors.primary}")
+          }).addTo(map);
+          marker.on("dragend", () => report(marker.getLatLng()));
+        } else {
+          marker.setLatLng(point);
+        }
       }
 
-      .pin {
-        width: 30px;
-        height: 30px;
-        border-radius: 999px;
-        background: #0C7186;
-        border: 3px solid white;
-        box-shadow: 0 4px 10px rgba(15, 23, 42, 0.28);
+      function report(point) {
+        send({ latitude: point.lat, longitude: point.lng });
       }
-    </style>
-  </head>
-  <body>
-    <div id="map"></div>
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script>
-      const coordinate = ${JSON.stringify(coordinate)};
-      const map = L.map("map").setView([coordinate.latitude, coordinate.longitude], 16);
 
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19,
-        attribution: "&copy; OpenStreetMap contributors"
-      }).addTo(map);
-
-      const marker = L.marker([coordinate.latitude, coordinate.longitude], {
-        draggable: true,
-        icon: L.divIcon({
-          className: "",
-          html: '<div class="pin"></div>',
-          iconSize: [36, 36],
-          iconAnchor: [18, 36],
-        }),
-      }).addTo(map);
-
-      function send(latlng) {
-        window.ReactNativeWebView.postMessage(JSON.stringify({
-          latitude: latlng.lat,
-          longitude: latlng.lng
-        }));
+      if (start) {
+        map.setView([start.latitude, start.longitude], 16);
+        movePin([start.latitude, start.longitude]);
       }
 
       map.on("click", (event) => {
-        marker.setLatLng(event.latlng);
-        send(event.latlng);
+        movePin(event.latlng);
+        report(event.latlng);
       });
-
-      marker.on("dragend", () => {
-        send(marker.getLatLng());
-      });
-    </script>
-  </body>
-</html>`;
-}
+`;
 
 const styles = StyleSheet.create({
   container: {

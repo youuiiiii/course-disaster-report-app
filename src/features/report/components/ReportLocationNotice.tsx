@@ -27,29 +27,12 @@ export default function ReportLocationNotice({
   const { t } = useI18n();
   const hasManualPin = incidentLocation?.source === "manual_pin";
   const hasLocation = !!incidentLocation;
-  
+
   const statusText = incidentLocation
     ? hasManualPin
       ? t("report.location.manualPin")
       : t("report.location.currentPin")
     : t("report.location.notSet");
-
-  // Determine GPS accuracy level & color
-  let accuracyColor: string = colors.textSoft;
-  let accuracyLabel = "";
-  if (incidentLocation && incidentLocation.accuracyMeters !== null && incidentLocation.accuracyMeters !== undefined) {
-    const acc = incidentLocation.accuracyMeters;
-    if (acc <= 10) {
-      accuracyColor = colors.success;
-      accuracyLabel = "Akurasi Tinggi";
-    } else if (acc <= 35) {
-      accuracyColor = colors.warning;
-      accuracyLabel = "Akurasi Sedang";
-    } else {
-      accuracyColor = colors.danger;
-      accuracyLabel = "Akurasi Rendah";
-    }
-  }
 
   return (
     <AppCard variant="muted" style={styles.card}>
@@ -64,7 +47,7 @@ export default function ReportLocationNotice({
 
         <View style={styles.content}>
           <Text style={styles.title}>{t("report.location.title")}</Text>
-          <Text style={styles.description} numberOfLines={1}>
+          <Text style={styles.description}>
             {t("report.location.description")}
           </Text>
         </View>
@@ -87,11 +70,10 @@ export default function ReportLocationNotice({
           {incidentLocation?.accuracyMeters !== null &&
           incidentLocation?.accuracyMeters !== undefined ? (
             <View style={styles.accuracyRow}>
-              <View style={[styles.accuracyDot, { backgroundColor: accuracyColor }]} />
               <Text style={styles.accuracyText}>
                 {t("report.location.accuracy", {
-                  accuracy: Math.round(incidentLocation.accuracyMeters),
-                })} ({accuracyLabel})
+                  accuracy: incidentLocation.accuracyMeters,
+                })}
               </Text>
             </View>
           ) : null}
@@ -116,7 +98,7 @@ export default function ReportLocationNotice({
           title={t("report.location.adjustPin")}
           variant="primary"
           size="md"
-          disabled={disabled || !incidentLocation}
+          disabled={disabled}
           onPress={onAdjustPin}
           style={styles.actionButton}
           leftIcon={
@@ -201,11 +183,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-  },
-  accuracyDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
   },
   accuracyText: {
     fontSize: 11,
