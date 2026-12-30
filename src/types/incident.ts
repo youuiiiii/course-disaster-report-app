@@ -332,25 +332,3 @@ export type ResolveIncidentPayload = {
   resolvedBy?: string | null;
   resolvedByActorKey: string;
 };
-
-export type SOSLog = {
-  id: string;
-  latitude: number;
-  longitude: number;
-  nearestIncidentId?: string | null;
-  nearestIncidentDistance?: number | null;
-  userId?: string | null;
-  userName?: string | null;
-  userEmail?: string | null;
-  createdAt?: Date;
-};
-
-export type CreateSOSLogPayload = {
-  latitude: number;
-  longitude: number;
-  nearestIncidentId?: string | null;
-  nearestIncidentDistance?: number | null;
-  userId: string;
-  userName?: string | null;
-  userEmail?: string | null;
-};

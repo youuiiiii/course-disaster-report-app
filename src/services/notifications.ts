@@ -2,7 +2,7 @@ import Constants from "expo-constants";
 import * as Location from "expo-location";
 import { Alert, Platform } from "react-native";
 
-import type { IncidentReport, SOSLog } from "../types/incident";
+import type { IncidentReport } from "../types/incident";
 import { formatDistance, getNearestIncident } from "../utils/geo";
 
 type BmkgEarthquake = {
@@ -296,76 +296,5 @@ export async function checkAndNotifyNearbyIncidents(
           ? error.message
           : "Could not check nearby incidents.",
     };
-  }
-}
-
-export async function checkAndNotifyNearbySos(
-  sosLogs: SOSLog[]
-) {
-  try {
-    // Only care about SOS logs from the last 15 minutes to avoid stale notifications
-    const recentLogs = sosLogs.filter((log) => {
-      if (!log.createdAt) return false;
-      const ageMs = Date.now() - log.createdAt.getTime();
-      return ageMs < 15 * 60 * 1000;
-    });
-
-    if (recentLogs.length === 0) return;
-
-    const notificationAllowed = await requestNotificationPermission();
-    if (!notificationAllowed) return;
-
-    const locationPermission = await Location.requestForegroundPermissionsAsync();
-    if (locationPermission.status !== "granted") return;
-
-    const location = await Location.getCurrentPositionAsync({
-      accuracy: Location.Accuracy.Balanced,
-    });
-
-    const userLat = location.coords.latitude;
-    const userLon = location.coords.longitude;
-
-    for (const log of recentLogs) {
-      const distance = getDistanceKm(
-        userLat,
-        userLon,
-        log.latitude,
-        log.longitude
-      );
-
-      // Notify if within 5km
-      if (distance <= 5) {
-        const title = "⚠️ EMERGENCY SOS ALERT ⚠️";
-        const body = `Someone activated an SOS ${formatDistance(
-          distance * 1000
-        )} away from your location.`;
-
-        const Notifications = await getNotificationsModule();
-
-        if (!Notifications) {
-          Alert.alert(title, body);
-          return;
-        }
-
-        await Notifications.scheduleNotificationAsync({
-          content: {
-            title,
-            body,
-            sound: true,
-            data: {
-              type: "nearby_sos",
-              sosLogId: log.id,
-              distanceMeters: Math.round(distance * 1000),
-            },
-          },
-          trigger: null,
-        });
-
-        // Break after finding the first one to avoid spamming multiple notifications
-        return;
-      }
-    }
-  } catch (error) {
-    console.log("Nearby SOS notification error:", error);
   }
 }

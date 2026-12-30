@@ -1,9 +1,18 @@
 export const en = {
   "common.cancel": "Cancel",
+  "common.close": "Close",
   "common.camera": "Camera",
   "common.gallery": "Gallery",
   "common.loading": "Loading...",
   "common.photoLimit": "You can add up to {max} photos per report.",
+
+  "sos.open": "Emergency call",
+  "sos.title": "Emergency call",
+  "sos.description":
+    "This opens your phone's dialer with 112. You still have to press call. SIGAP does not alert anyone and does not send your location.",
+  "sos.call": "Call {number}",
+  "sos.dialFailed":
+    "The dialer did not open. Call {number} yourself from any phone.",
 
   "tabs.home": "Home",
   "tabs.map": "Map",
@@ -311,8 +320,8 @@ export const en = {
   // Onboarding & Welcome
   "onboarding.slide0.title": "Crisis Map",
   "onboarding.slide0.desc": "Monitor real-time disaster alerts and view active crisis maps around your community easily.",
-  "onboarding.slide1.title": "SOS Rescue Info",
-  "onboarding.slide1.desc": "Quickly access emergency responder contact info and simulate direct calls to emergency lines.",
+  "onboarding.slide1.title": "Emergency Call",
+  "onboarding.slide1.desc": "The red button opens your phone's dialer with 112. It is a real emergency number, so use it only when you need help.",
   "onboarding.slide2.title": "Volunteer Activities",
   "onboarding.slide2.desc": "Join community rescue programs and safety training classes. Shape a safer neighborhood together.",
   "onboarding.continue": "Continue",

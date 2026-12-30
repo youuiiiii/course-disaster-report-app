@@ -26,9 +26,7 @@ import {
 import { useAuth } from "../../contexts/AuthContext";
 import { useI18n } from "../../i18n";
 import { subscribeToIncidents } from "../../services/incidentService";
-import { checkAndNotifyNearbySos } from "../../services/notifications";
-import { subscribeToSOSLogs } from "../../services/sosService";
-import SosSlideModal from "../sos/SosSlideModal";
+import SosModal from "../sos/SosModal";
 import { colors } from "../../theme/colors";
 import { radius, shadow, spacing } from "../../theme/layout";
 import { typography } from "../../theme/typography";
@@ -136,15 +134,7 @@ export default function HomeScreen() {
       }
     );
 
-    const unsubscribeSos = subscribeToSOSLogs((logs) => {
-      // Check for nearby SOS and notify if needed
-      checkAndNotifyNearbySos(logs);
-    });
-
-    return () => {
-      unsubscribeReports();
-      unsubscribeSos();
-    };
+    return unsubscribeReports;
   }, []);
 
   const dashboard = useMemo(() => {
@@ -361,14 +351,14 @@ export default function HomeScreen() {
           pressed && styles.sosFabPressed,
         ]}
         accessibilityRole="button"
-        accessibilityLabel="Emergency SOS"
+        accessibilityLabel={t("sos.open")}
       >
         <View style={styles.sosFabInner}>
-          <Ionicons name="warning" size={28} color={colors.textInverse} />
+          <Ionicons name="call" size={28} color={colors.textInverse} />
         </View>
       </Pressable>
 
-      <SosSlideModal
+      <SosModal
         visible={sosVisible}
         onClose={() => setSosVisible(false)}
       />

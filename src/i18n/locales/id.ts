@@ -2,10 +2,19 @@ import type { TranslationResources } from "../translationTypes";
 
 export const id: TranslationResources = {
   "common.cancel": "Batal",
+  "common.close": "Tutup",
   "common.camera": "Kamera",
   "common.gallery": "Galeri",
   "common.loading": "Memuat...",
   "common.photoLimit": "Anda bisa menambahkan maksimal {max} foto per laporan.",
+
+  "sos.open": "Telepon darurat",
+  "sos.title": "Telepon darurat",
+  "sos.description":
+    "Tombol ini membuka aplikasi telepon dengan nomor 112. Anda tetap harus menekan tombol panggil. SIGAP tidak memberi tahu siapa pun dan tidak mengirim lokasi Anda.",
+  "sos.call": "Telepon {number}",
+  "sos.dialFailed":
+    "Aplikasi telepon tidak terbuka. Hubungi {number} langsung dari telepon mana pun.",
 
   "tabs.home": "Beranda",
   "tabs.map": "Peta",
@@ -314,8 +323,8 @@ export const id: TranslationResources = {
   // Onboarding & Welcome
   "onboarding.slide0.title": "Peta Krisis",
   "onboarding.slide0.desc": "Pantau peringatan bencana secara real-time dan lihat peta krisis aktif di sekitar komunitas Anda dengan mudah.",
-  "onboarding.slide1.title": "Info Penyelamatan SOS",
-  "onboarding.slide1.desc": "Akses info kontak petugas tanggap darurat dengan cepat dan simulasikan panggilan langsung ke nomor darurat.",
+  "onboarding.slide1.title": "Telepon Darurat",
+  "onboarding.slide1.desc": "Tombol merah membuka aplikasi telepon dengan nomor 112. Ini nomor darurat sungguhan, jadi pakai hanya saat butuh bantuan.",
   "onboarding.slide2.title": "Aktivitas Relawan",
   "onboarding.slide2.desc": "Bergabunglah dengan program penyelamatan komunitas dan kelas pelatihan keselamatan. Ciptakan lingkungan yang lebih aman bersama.",
   "onboarding.continue": "Lanjutkan",
